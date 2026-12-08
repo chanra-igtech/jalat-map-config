@@ -1,14 +1,14 @@
 name: Build and deploy (reusable)
 
-# Called by development.yml and production.yml. Tests, builds map-api for linux/amd64, pushes it to
+# Called by development.yml and production.yml. Tests, builds map-web for linux/amd64, pushes it to
 # Huawei SWR (tags: commit sha and latest), then asks the environment's Swarm node to run that sha:
-#   /opt/jalat-map/deploy/scripts/deploy.sh --set api=<sha>
-# The node, its settings, secrets and the stack file belong to jalat-map-platform; this repository
+#   /opt/jalat-map/deploy/scripts/deploy.sh --set web=<sha>
+# The node, its settings, secrets and the stack file belong to Jalat-Map-Service; this repository
 # only chooses its own image version. New environment variables or secrets for this component go
 # into the platform's deploy/stack.yml first, and are deployed before the release that needs them.
 #
 # Rollback: re-run the deploy job of an earlier successful run, or on the node
-#   /opt/jalat-map/deploy/scripts/deploy.sh --set api=<older sha>   (--show lists the history)
+#   /opt/jalat-map/deploy/scripts/deploy.sh --set web=<older sha>   (--show lists the history)
 
 on:
   workflow_call:
@@ -35,12 +35,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: yarn
-      - name: Lint and unit tests
+          cache: npm
+      - name: Unit tests and build
         run: |
-          yarn install --frozen-lockfile
-          yarn lint
-          yarn test
+          npm install -g npm@11
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
 
   build_and_push:
     needs: test
@@ -54,17 +55,17 @@ jobs:
           registry: ${{ secrets.registry }}
           username: ${{ secrets.region }}@${{ secrets.access_key_id }}
           password: ${{ secrets.swr_login_key }}
-      - name: Build and push map-api
+      - name: Build and push map-web
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ secrets.registry }}/${{ secrets.swr_org_name }}/map-api:${{ github.sha }}
-            ${{ secrets.registry }}/${{ secrets.swr_org_name }}/map-api:latest
-          cache-from: type=gha,scope=${{ inputs.environment }}-map-api
-          cache-to: type=gha,mode=max,scope=${{ inputs.environment }}-map-api
+            ${{ secrets.registry }}/${{ secrets.swr_org_name }}/map-web:${{ github.sha }}
+            ${{ secrets.registry }}/${{ secrets.swr_org_name }}/map-web:latest
+          cache-from: type=gha,scope=${{ inputs.environment }}-map-web
+          cache-to: type=gha,mode=max,scope=${{ inputs.environment }}-map-web
 
   deploy:
     needs: build_and_push
@@ -86,7 +87,7 @@ jobs:
           printf '%s' "$SWR_LOGIN_KEY" | $SSH "docker login -u '$SWR_USER' --password-stdin '$REGISTRY_HOST'"
           # Changes only this component's version; the platform's deploy.sh checks the image,
           # waits for the rollout and fails (recording nothing) if Swarm rolled it back.
-          $SSH "/opt/jalat-map/deploy/scripts/deploy.sh --set api=$SHA"
+          $SSH "/opt/jalat-map/deploy/scripts/deploy.sh --set web=$SHA"
       - name: Remove the key
         if: always()
         run: rm -f private_key

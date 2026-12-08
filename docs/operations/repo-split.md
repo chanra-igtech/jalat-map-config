@@ -1,12 +1,12 @@
 # Splitting the API and the web app into their own repositories
 
-This repository becomes **jalat-map-platform**. `api/` moves to **jalat-map-api** and `frontend/` to **jalat-map-web**. Each repository builds and deploys its own image to the same Swarm node:
+This repository, **Jalat-Map-Service**, stays as the platform. `api/` moves to **Jalat-Map-API** and `frontend/` to **Jalat-Map-Web**. Each repository builds and deploys its own image to the same Swarm node:
 
 | Repository | Images | Deploys with |
 |---|---|---|
-| jalat-map-platform | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
-| jalat-map-api | map-api (gateway and admin) | `deploy.sh --set api=<sha>` |
-| jalat-map-web | map-web | `deploy.sh --set web=<sha>` |
+| Jalat-Map-Service (platform) | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
+| Jalat-Map-API | map-api (gateway and admin) | `deploy.sh --set api=<sha>` |
+| Jalat-Map-Web | map-web | `deploy.sh --set web=<sha>` |
 
 The platform owns the node: `deploy/stack.yml`, `/etc/jalat-map/stack.env`, the secrets, monitoring, backups and the pipeline. The other two repositories only choose their own image version.
 
@@ -22,7 +22,7 @@ Roll this out to the dev server and then production **before** splitting: deploy
 
 ## Step 2: create the two repositories
 
-Create empty `jalat-map-api` and `jalat-map-web` repositories on GitHub.
+Create empty `Jalat-Map-API` and `Jalat-Map-Web` repositories on GitHub.
 
 If this code is already in git, keep the history of each folder:
 
@@ -31,8 +31,8 @@ If this code is already in git, keep the history of each folder:
 git subtree split --prefix=api -b split/api
 git subtree split --prefix=frontend -b split/web
 
-git push git@github.com:<org>/jalat-map-api.git split/api:development
-git push git@github.com:<org>/jalat-map-web.git split/web:development
+git push git@github.com:Jalat-Parcel-Delivery/Jalat-Map-API.git split/api:development
+git push git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Web.git split/web:development
 ```
 
 If it isn't in git yet, copy the folder contents to the root of each new repository instead (leave out `node_modules`, `dist`, `test-results`).
@@ -58,8 +58,8 @@ After both new repositories have deployed to dev at least once:
 3. For local work, clone the three repositories side by side and point compose at the other two in `deploy/.env`:
 
    ```bash
-   API_SRC=../../jalat-map-api
-   WEB_SRC=../../jalat-map-web
+   API_SRC=../../Jalat-Map-API
+   WEB_SRC=../../Jalat-Map-Web
    ```
 
    Or skip building them: set `REGISTRY`, `API_TAG` and `WEB_TAG` to images in SWR and run `docker compose up -d --no-build`.
@@ -75,7 +75,7 @@ sudo /opt/jalat-map/deploy/scripts/deploy.sh --show
 Then check the app and the API:
 
 - The web app loads at the public URL, including search and routing.
-- API end-to-end tests pass. They need the admin service, which has no public port, so run them from a developer machine against the local compose stack (`yarn test:e2e` in jalat-map-api).
+- API end-to-end tests pass. They need the admin service, which has no public port, so run them from a developer machine against the local compose stack (`yarn test:e2e` in Jalat-Map-API).
 
 Then merge to `master` in the same order: platform, then API, then web.
 

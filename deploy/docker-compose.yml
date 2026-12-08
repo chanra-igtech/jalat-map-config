@@ -43,10 +43,10 @@ services:
     mem_limit: 512m
     logging: *logging
 
-  # web app (jalat-map-web): static files; the edge proxies `/` here.
+  # web app (Jalat-Map-Web): static files; the edge proxies `/` here.
   web:
     image: ${REGISTRY:-jalat}/map-web:${WEB_TAG:-latest}
-    build: { context: "${WEB_SRC:-../frontend}" }   # WEB_SRC: a jalat-map-web checkout, after the split
+    build: { context: "${WEB_SRC:-../frontend}" }   # WEB_SRC: a Jalat-Map-Web checkout, after the split
     restart: unless-stopped
     mem_limit: 64m
     logging: *logging
@@ -117,7 +117,7 @@ services:
   # map-api-gateway: the public API (/api/v1/...), behind nginx.
   gateway:
     image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
-    build: { context: "${API_SRC:-../api}" }   # API_SRC: a jalat-map-api checkout, after the split
+    build: { context: "${API_SRC:-../api}" }   # API_SRC: a Jalat-Map-API checkout, after the split
     depends_on:
       redis: { condition: service_healthy }
       app-db: { condition: service_healthy }

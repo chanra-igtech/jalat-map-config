@@ -4,7 +4,7 @@ name: CICD Workflow - Development
 # The steps are in build-and-deploy.yml. Repository secrets (names as in the other Jalat services):
 #   DEV_REGISTRY, DEV_SWR_ORG_NAME, DEV_REGION, DEV_ACCESS_KEY_ID, DEV_SWR_LOGIN_KEY   SWR
 #   DEV_HOSTNAME, DEV_USERNAME, DEV_HUAWEI_PRIVATE_KEY                                  ssh to the dev node
-# The dev node is set up and run from jalat-map-platform (docs/operations/production.md there).
+# The dev node is set up and run from Jalat-Map-Service (docs/operations/production.md there).
 
 on:
   push:
