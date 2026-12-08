@@ -8,7 +8,7 @@
 # bump SECRETS_VERSION and deploy again (docs/operations/production.md).
 #
 # Image versions: PLATFORM_TAG (edge, tiles, routing, optimisation, app-db; this repository),
-# API_TAG (gateway, admin; Jalat-Map-API) and WEB_TAG (web; Jalat-Map-Web). deploy.sh keeps them
+# API_TAG (gateway, admin; jalat-map-api) and WEB_TAG (web; jalat-map-web). deploy.sh keeps them
 # in /etc/jalat-map/versions.env, and each repository's CI changes only its own:
 #   deploy.sh --set api=<sha>
 #
@@ -198,7 +198,7 @@ services:
     logging: *logging
 
   # ---------------------------------------------------------------- web app
-  # Static app from the Jalat-Map-Web repository; nginx proxies `/` here. Its runtime settings
+  # Static app from the jalat-map-web repository; nginx proxies `/` here. Its runtime settings
   # (/config.json) come from the edge.
   web:
     image: ${REGISTRY:-jalat}/map-web:${WEB_TAG:-latest}

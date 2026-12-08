@@ -1,12 +1,12 @@
 # Splitting the API and the web app into their own repositories
 
-This repository, **Jalat-Map-Service**, stays as the platform. `api/` moves to **Jalat-Map-API** and `frontend/` to **Jalat-Map-Web**. Each repository builds and deploys its own image to the same Swarm node:
+This repository, **Jalat-Map-Service**, stays as the platform. `api/` moves to **jalat-map-api** and `frontend/` to **jalat-map-web**. Each repository builds and deploys its own image to the same Swarm node:
 
 | Repository | Images | Deploys with |
 |---|---|---|
 | Jalat-Map-Service (platform) | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
-| Jalat-Map-API | map-api (gateway and admin) | `deploy.sh --set api=<sha>` |
-| Jalat-Map-Web | map-web | `deploy.sh --set web=<sha>` |
+| jalat-map-api | map-api (gateway and admin) | `deploy.sh --set api=<sha>` |
+| jalat-map-web | map-web | `deploy.sh --set web=<sha>` |
 
 The platform owns the node: `deploy/stack.yml`, `/etc/jalat-map/stack.env`, the secrets, monitoring, backups and the pipeline. The other two repositories only choose their own image version.
 
@@ -22,21 +22,27 @@ Roll this out to the dev server and then production **before** splitting: deploy
 
 ## Step 2: create the two repositories
 
-**Done locally (2026-12-09).** `Jalat-Map-API` and `Jalat-Map-Web` sit next to this repository. Each was made with `git subtree split` (`--prefix=api` and `--prefix=frontend`), so it keeps its folder's history. Each has its workflows from `deploy/repo-split/`, a README and `master`/`development` branches. Their images build, and both end-to-end suites pass against the local stack.
+**Done locally (2026-12-09).** `jalat-map-api` and `jalat-map-web` sit next to this repository. Each was made with `git subtree split` (`--prefix=api` and `--prefix=frontend`), so it keeps its folder's history. Each has its workflows from `deploy/repo-split/`, a README and `master`/`development` branches. Their images build, and both end-to-end suites pass against the local stack.
 
-To publish them, create three empty repositories under `Jalat-Parcel-Delivery` on GitHub (no README or licence), then push:
+Remotes: `git@github.com:chanra-igtech/jalat-map-api.git` and `git@github.com:chanra-igtech/jalat-map-web.git`.
+Their `development` branches were pushed on 2026-12-09 with `[skip ci]`, so nothing was built or deployed yet.
 
-```bash
-cd Jalat-Map-Service && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Service.git && git push -u origin development
-cd ../Jalat-Map-API  && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-API.git && git push -u origin development
-cd ../Jalat-Map-Web  && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Web.git && git push -u origin development
-```
+Before their first CI run:
 
-Push only `development` at first: a push to `master` deploys to production. Push `master` once dev works and the production node is ready (step 4). Before the first push of each repository:
-
-1. Add the same repository secrets as the platform: `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`, `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`, and the `PROD_*` versions.
+1. Add the same repository secrets as the platform to both:
+   - `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`
+   - `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`
+   - the `PROD_*` versions
 2. Create the `development` and `production` GitHub environments. Protect `production` with required reviewers, as in the platform.
-3. Push the platform first, and let its dev deploy finish (that rolls out step 1). Then push the API and web repositories.
+3. Publish the platform and let its dev deploy finish. That rolls out step 1: `deploy.sh --set`, versions.env and the web service.
+
+   ```bash
+   cd Jalat-Map-Service && git remote add origin <platform repository URL> && git push -u origin development
+   ```
+
+4. Start the first API and web deploys: push a commit to `development`, or use "Run workflow" on the Development workflow.
+
+Push `master` only once dev works and the production node is ready (step 4): a push to `master` deploys to production.
 
 The ssh user only needs to run `/opt/jalat-map/deploy/scripts/deploy.sh` and `docker login`. A dedicated `deploy` user in the `docker` group, with read access to `/etc/jalat-map`, is better than root.
 
@@ -52,8 +58,8 @@ After both new repositories have deployed to dev at least once:
 3. For local work, clone the three repositories side by side and point compose at the other two in `deploy/.env`:
 
    ```bash
-   API_SRC=../../Jalat-Map-API
-   WEB_SRC=../../Jalat-Map-Web
+   API_SRC=../../jalat-map-api
+   WEB_SRC=../../jalat-map-web
    ```
 
    Or skip building them: set `REGISTRY`, `API_TAG` and `WEB_TAG` to images in SWR and run `docker compose up -d --no-build`.
@@ -69,7 +75,7 @@ sudo /opt/jalat-map/deploy/scripts/deploy.sh --show
 Then check the app and the API:
 
 - The web app loads at the public URL, including search and routing.
-- API end-to-end tests pass. They need the admin service, which has no public port, so run them from a developer machine against the local compose stack (`yarn test:e2e` in Jalat-Map-API).
+- API end-to-end tests pass. They need the admin service, which has no public port, so run them from a developer machine against the local compose stack (`yarn test:e2e` in jalat-map-api).
 
 Then merge to `master` in the same order: platform, then API, then web.
 
