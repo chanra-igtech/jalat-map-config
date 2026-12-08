@@ -22,27 +22,21 @@ Roll this out to the dev server and then production **before** splitting: deploy
 
 ## Step 2: create the two repositories
 
-Create empty `Jalat-Map-API` and `Jalat-Map-Web` repositories on GitHub.
+**Done locally (2026-12-09).** `Jalat-Map-API` and `Jalat-Map-Web` sit next to this repository. Each was made with `git subtree split` (`--prefix=api` and `--prefix=frontend`), so it keeps its folder's history. Each has its workflows from `deploy/repo-split/`, a README and `master`/`development` branches. Their images build, and both end-to-end suites pass against the local stack.
 
-If this code is already in git, keep the history of each folder:
+To publish them, create three empty repositories under `Jalat-Parcel-Delivery` on GitHub (no README or licence), then push:
 
 ```bash
-# in the platform repository
-git subtree split --prefix=api -b split/api
-git subtree split --prefix=frontend -b split/web
-
-git push git@github.com:Jalat-Parcel-Delivery/Jalat-Map-API.git split/api:development
-git push git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Web.git split/web:development
+cd Jalat-Map-Service && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Service.git && git push -u origin development
+cd ../Jalat-Map-API  && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-API.git && git push -u origin development
+cd ../Jalat-Map-Web  && git remote add origin git@github.com:Jalat-Parcel-Delivery/Jalat-Map-Web.git && git push -u origin development
 ```
 
-If it isn't in git yet, copy the folder contents to the root of each new repository instead (leave out `node_modules`, `dist`, `test-results`).
+Push only `development` at first: a push to `master` deploys to production. Push `master` once dev works and the production node is ready (step 4). Before the first push of each repository:
 
-Then, in each new repository:
-
-1. Copy its workflows from `deploy/repo-split/<repository>/.github/` to `.github/`.
-2. Add the same repository secrets as the platform: `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`, `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`, and the `PROD_*` versions.
-3. Create the `development` and `production` GitHub environments. Protect `production` with required reviewers, as in the platform.
-4. Create the `master` branch from `development` once dev has worked.
+1. Add the same repository secrets as the platform: `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`, `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`, and the `PROD_*` versions.
+2. Create the `development` and `production` GitHub environments. Protect `production` with required reviewers, as in the platform.
+3. Push the platform first, and let its dev deploy finish (that rolls out step 1). Then push the API and web repositories.
 
 The ssh user only needs to run `/opt/jalat-map/deploy/scripts/deploy.sh` and `docker login`. A dedicated `deploy` user in the `docker` group, with read access to `/etc/jalat-map`, is better than root.
 
