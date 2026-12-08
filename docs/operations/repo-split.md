@@ -1,0 +1,94 @@
+# Splitting the API and the web app into their own repositories
+
+This repository becomes **jalat-map-platform**. `api/` moves to **jalat-map-api** and `frontend/` to **jalat-map-web**. Each repository builds and deploys its own image to the same Swarm node:
+
+| Repository | Images | Deploys with |
+|---|---|---|
+| jalat-map-platform | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
+| jalat-map-api | map-api (gateway and admin) | `deploy.sh --set api=<sha>` |
+| jalat-map-web | map-web | `deploy.sh --set web=<sha>` |
+
+The platform owns the node: `deploy/stack.yml`, `/etc/jalat-map/stack.env`, the secrets, monitoring, backups and the pipeline. The other two repositories only choose their own image version.
+
+## Step 1: platform changes (done, in this repository)
+
+- **Per-component versions.** `stack.yml` uses `PLATFORM_TAG`, `API_TAG` and `WEB_TAG`. `deploy.sh` keeps them in `/etc/jalat-map/versions.env` and only changes the ones given with `--set` ([production.md](production.md#versions-on-the-node)).
+- **The web app is its own service.** `frontend/Dockerfile` builds `map-web`, a small nginx serving the built app. The edge proxies `/` to it and keeps `/config.json`, `/styles`, `/fonts`, `/tiles` and `/api`. So URLs don't change, and the web image is the same in every environment.
+- **Health.** `/healthz/web` on the edge (private networks only) is probed by Prometheus, like tiles, routing and the API.
+- **CI.** Until the split, the platform workflow also builds `map-api` and `map-web` and sets all three versions.
+- **Templates.** Ready-made workflows for the new repositories are in `deploy/repo-split/`.
+
+Roll this out to the dev server and then production **before** splitting: deploy from `development`, then check `deploy.sh --show`, the web app and the API.
+
+## Step 2: create the two repositories
+
+Create empty `jalat-map-api` and `jalat-map-web` repositories on GitHub.
+
+If this code is already in git, keep the history of each folder:
+
+```bash
+# in the platform repository
+git subtree split --prefix=api -b split/api
+git subtree split --prefix=frontend -b split/web
+
+git push git@github.com:<org>/jalat-map-api.git split/api:development
+git push git@github.com:<org>/jalat-map-web.git split/web:development
+```
+
+If it isn't in git yet, copy the folder contents to the root of each new repository instead (leave out `node_modules`, `dist`, `test-results`).
+
+Then, in each new repository:
+
+1. Copy its workflows from `deploy/repo-split/<repository>/.github/` to `.github/`.
+2. Add the same repository secrets as the platform: `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`, `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`, and the `PROD_*` versions.
+3. Create the `development` and `production` GitHub environments. Protect `production` with required reviewers, as in the platform.
+4. Create the `master` branch from `development` once dev has worked.
+
+The ssh user only needs to run `/opt/jalat-map/deploy/scripts/deploy.sh` and `docker login`. A dedicated `deploy` user in the `docker` group, with read access to `/etc/jalat-map`, is better than root.
+
+## Step 3: remove the folders from the platform
+
+After both new repositories have deployed to dev at least once:
+
+1. In `.github/workflows/build-and-deploy.yml`, remove:
+   - the `map-api` and `map-web` matrix entries
+   - the "API lint and unit tests" step
+   - `--set api=... --set web=...` in the deploy step
+2. Delete `api/` and `frontend/`.
+3. For local work, clone the three repositories side by side and point compose at the other two in `deploy/.env`:
+
+   ```bash
+   API_SRC=../../jalat-map-api
+   WEB_SRC=../../jalat-map-web
+   ```
+
+   Or skip building them: set `REGISTRY`, `API_TAG` and `WEB_TAG` to images in SWR and run `docker compose up -d --no-build`.
+
+## Step 4: dev, then production
+
+For each repository, push to `development` and check on the dev node:
+
+```bash
+sudo /opt/jalat-map/deploy/scripts/deploy.sh --show
+```
+
+Then check the app and the API:
+
+- The web app loads at the public URL, including search and routing.
+- API end-to-end tests pass. They need the admin service, which has no public port, so run them from a developer machine against the local compose stack (`yarn test:e2e` in jalat-map-api).
+
+Then merge to `master` in the same order: platform, then API, then web.
+
+## Working across the three
+
+- **Settings first.** A new environment variable, secret or volume for the API or the web app goes into the platform's `deploy/stack.yml` and `stack.env.example` first, and is deployed. The release that needs it comes after.
+- **Contracts.**
+  - The API's contract is its OpenAPI document (`/api/docs-json`).
+  - The edge's contract with the web app is `/config.json` plus the routes `/styles`, `/tiles`, `/fonts` and `/api/v1`.
+  - A breaking change to either needs a version, or a release in the right order.
+- **Database.**
+  - The API owns the `api` schema (API keys).
+  - The pipeline (platform) owns the admin boundaries and the geocoding tables.
+  - Neither changes the other's tables.
+- **Rollback.** Each component on its own: `deploy.sh --set api=<earlier sha>`. `/etc/jalat-map/versions.log` shows what ran when.
+- **One deploy at a time.** `deploy.sh` holds a lock on the node, so deploys from the three repositories queue up instead of overlapping.

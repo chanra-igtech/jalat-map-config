@@ -1,0 +1,35 @@
+# Alertmanager: everything goes to one Telegram chat (Jalat's ops group).
+# The stack renders __TELEGRAM_CHAT_ID__ and __TELEGRAM_API_URL__ from ALERT_TELEGRAM_CHAT_ID
+# and ALERT_TELEGRAM_API_URL at start (Alertmanager can't read environment variables).
+# The bot token is the Docker secret alert_telegram_bot_token.
+route:
+  receiver: telegram
+  group_by: [alertname, region, task]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: telegram
+      repeat_interval: 2h
+
+inhibit_rules:
+  # A full disk also reports as low disk; a dead target also fails its probes.
+  - source_matchers: [alertname="DiskSpaceCritical"]
+    target_matchers: [alertname="DiskSpaceLow"]
+    equal: [mountpoint]
+  - source_matchers: [alertname="MapDatasetMissing"]
+    target_matchers: [alertname="MapDatasetTooOld"]
+
+templates:
+  - /etc/alertmanager/*.tmpl
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - api_url: __TELEGRAM_API_URL__
+        bot_token_file: /run/secrets/alert_telegram_bot_token
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: HTML
+        send_resolved: true
+        message: '{{ template "jalat.telegram" . }}'

@@ -1,0 +1,243 @@
+# Jalat Map Service: local development stack.
+# Production uses deploy/stack.yml (Docker Swarm).
+#
+#   cp deploy/.env.example deploy/.env
+#   docker compose -f deploy/docker-compose.yml run --rm pipeline initial-import cambodia
+#
+# Geographic data lives in MAP_DATA_DIR on the host. It is never baked into images.
+name: jalat-map
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  # osm-data-import + openmaptiles-generator (one-shot jobs; not started by `up`)
+  pipeline:
+    image: ${REGISTRY:-jalat}/map-pipeline:${PIPELINE_TAG:-latest}
+    build: { context: ../pipeline, target: runtime }
+    profiles: ["pipeline"]
+    env_file: [{ path: ./.env, required: false }]
+    environment:
+      JAVA_XMX: ${PIPELINE_JAVA_XMX:-2g}
+      APP_DATABASE_URL: postgresql://jalat_map:${APP_DB_PASSWORD:-}@app-db:5432/jalat_map
+      NOMINATIM_URL: http://nominatim:8080
+      VALHALLA_URL: http://valhalla:8002
+      VROOM_URL: http://vroom:3000
+      # geocode-check also scores the running gateway when a key is set (geocoding scope)
+      GATEWAY_URL: http://gateway:3000/api/v1
+      GATEWAY_API_KEY: ${GEOCODE_CHECK_API_KEY:-}
+      NOMINATIM_DATABASE_URL: postgresql://www-data:${NOMINATIM_PASSWORD:-}@nominatim:5432/nominatim
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data
+    mem_limit: ${PIPELINE_MEM_LIMIT:-3500m}
+    logging: *logging
+
+  # vector-tile-server
+  martin:
+    image: ${REGISTRY:-jalat}/map-tiles:${TILES_TAG:-latest}
+    build: { context: .., dockerfile: services/tiles/Dockerfile }
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data:ro
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
+
+  # web app (jalat-map-web): static files; the edge proxies `/` here.
+  web:
+    image: ${REGISTRY:-jalat}/map-web:${WEB_TAG:-latest}
+    build: { context: "${WEB_SRC:-../frontend}" }   # WEB_SRC: a jalat-map-web checkout, after the split
+    restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
+
+  # edge: styles, fonts, tile cache, rate limits; proxies `/` to web and /api to the gateway
+  nginx:
+    image: ${REGISTRY:-jalat}/map-edge:${EDGE_TAG:-latest}
+    build: { context: .., dockerfile: services/nginx/Dockerfile }
+    depends_on:
+      martin: { condition: service_healthy }
+    environment:
+      TILE_CACHE_MAX_SIZE: ${TILE_CACHE_MAX_SIZE:-1g}
+      TILE_RATE_LIMIT: ${TILE_RATE_LIMIT:-50r/s}
+      TILE_RATE_BURST: ${TILE_RATE_BURST:-200}
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-*}
+      DEMO_API_KEY: ${DEMO_API_KEY:-}
+    ports:
+      - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8080}:8080"
+    volumes:
+      - tile-cache:/var/cache/nginx
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
+
+  # routing-service: Valhalla on the graph of the active dataset (car + motorcycle costings).
+  # Restarted by pipeline/bin/reload-map-services.sh after publish/rollback.
+  valhalla:
+    image: ${REGISTRY:-jalat}/map-routing:${ROUTING_TAG:-latest}
+    build: { context: ../services/routing }
+    environment:
+      REGION: ${REGION:-cambodia}
+      VALHALLA_THREADS: ${VALHALLA_THREADS:-4}
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data:ro
+    ports:
+      - "127.0.0.1:${VALHALLA_PORT:-8002}:8002"   # debugging only; clients use the gateway
+    restart: unless-stopped
+    mem_limit: ${VALHALLA_MEM_LIMIT:-1g}
+    logging: *logging
+
+  # routing-service, optimisation: VROOM solver behind a small HTTP wrapper (POST /solve).
+  # Problems must carry Valhalla cost matrices; VROOM never calls a routing engine itself.
+  vroom:
+    image: ${REGISTRY:-jalat}/map-optimization:${OPTIMIZATION_TAG:-latest}
+    build: { context: ../services/optimization }
+    environment:
+      SOLVE_TIMEOUT_S: ${VROOM_SOLVE_TIMEOUT_S:-10}
+      MAX_CONCURRENT: ${VROOM_MAX_CONCURRENT:-4}
+    ports:
+      - "127.0.0.1:${VROOM_PORT:-3001}:3000"   # debugging only; clients use the gateway
+    restart: unless-stopped
+    mem_limit: ${VROOM_MEM_LIMIT:-512m}
+    logging: *logging
+
+  # Cache, rate-limit counters and API-key lookups. A cache only: no persistence.
+  redis:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "${REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 192m
+    logging: *logging
+
+  # map-api-gateway: the public API (/api/v1/...), behind nginx.
+  gateway:
+    image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
+    build: { context: "${API_SRC:-../api}" }   # API_SRC: a jalat-map-api checkout, after the split
+    depends_on:
+      redis: { condition: service_healthy }
+      app-db: { condition: service_healthy }
+      admin: { condition: service_healthy }
+    environment: &api-env
+      NODE_ENV: production
+      LOG_LEVEL: ${API_LOG_LEVEL:-info}
+      REGION: ${REGION:-cambodia}
+      MAP_DATA_DIR: /map-data
+      DATABASE_URL: postgresql://jalat_map:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in deploy/.env}@app-db:5432/jalat_map
+      REDIS_URL: redis://redis:6379
+      API_KEY_PEPPER: ${API_KEY_PEPPER:?set API_KEY_PEPPER in deploy/.env}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      SWAGGER_USER: ${SWAGGER_USER:-}
+      SWAGGER_PASSWORD: ${SWAGGER_PASSWORD:-}
+      ETA_FACTOR_CAR: ${ETA_FACTOR_CAR:-}
+      ETA_FACTOR_MOTORCYCLE: ${ETA_FACTOR_MOTORCYCLE:-}
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data:ro
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-3000}:3000"   # debugging only; clients use the edge (/api/)
+    restart: unless-stopped
+    mem_limit: ${GATEWAY_MEM_LIMIT:-384m}
+    logging: *logging
+
+  # map-admin-service: internal only (API keys, datasets, pipeline history). Never routed by nginx.
+  admin:
+    image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
+    command: ["node", "--enable-source-maps", "dist/admin/main.js"]
+    depends_on:
+      redis: { condition: service_healthy }
+      app-db: { condition: service_healthy }
+    environment:
+      <<: *api-env
+      PORT: "3001"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/live >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data:ro
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3101}:3001"
+    restart: unless-stopped
+    mem_limit: ${ADMIN_MEM_LIMIT:-256m}
+    logging: *logging
+
+  # geocoding-service. The first start imports the archived PBF (the same OSM snapshot as the
+  # tiles): about 10 minutes for Cambodia with the importance data. Daily Geofabrik diffs are then
+  # applied in place. A full reimport is done blue/green: see docs/operations/geocoding.md.
+  nominatim:
+    image: mediagis/nominatim:5.3.3
+    environment:
+      PBF_PATH: /map-data/cambodia/source/cambodia-latest.osm.pbf
+      REPLICATION_URL: https://download.geofabrik.de/asia/cambodia/updates/
+      REPLICATION_UPDATE_INTERVAL: 86400
+      REPLICATION_RECHECK_INTERVAL: 900
+      # Updates are driven from the host (pipeline/bin/geocoding-update.sh: catch-up, then the name
+      # index and the golden check), so the container runs no replication loop of its own.
+      UPDATE_MODE: ${NOMINATIM_UPDATE_MODE:-none}
+      IMPORT_STYLE: full
+      # Wikipedia/Wikidata importance for ranking; `map-pipeline fetch-geocoding-data` downloads it.
+      IMPORT_WIKIPEDIA: /map-data/shared/nominatim/wikimedia-importance.csv.gz
+      THREADS: ${NOMINATIM_THREADS:-4}
+      GUNICORN_WORKERS: ${NOMINATIM_WORKERS:-2}
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:?set NOMINATIM_PASSWORD in deploy/.env}
+      # The image defaults assume a 32 GB machine.
+      POSTGRES_SHARED_BUFFERS: ${NOMINATIM_PG_SHARED_BUFFERS:-512MB}
+      POSTGRES_MAINTENANCE_WORK_MEM: ${NOMINATIM_PG_MAINTENANCE_WORK_MEM:-512MB}
+      POSTGRES_AUTOVACUUM_WORK_MEM: 256MB
+      POSTGRES_WORK_MEM: 32MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: ${NOMINATIM_PG_EFFECTIVE_CACHE_SIZE:-1536MB}
+      # Search results default to English, then Khmer, then the local `name`.
+      NOMINATIM_DEFAULT_LANGUAGE: en
+    volumes:
+      - ${MAP_DATA_DIR:-../map-data}:/map-data:ro
+      - nominatim-db:/var/lib/postgresql/16/main
+    ports:
+      # Local debugging only. In production only the gateway reaches Nominatim.
+      - "127.0.0.1:${NOMINATIM_PORT:-8088}:8080"
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/status | grep -q OK"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2h
+    restart: unless-stopped
+    mem_limit: ${NOMINATIM_MEM_LIMIT:-2560m}
+    stop_grace_period: 1m
+    logging: *logging
+
+  # Application database: Cambodian admin boundaries (COD-AB) now; API keys and dataset
+  # registry from Phase 5.
+  app-db:
+    image: ${REGISTRY:-jalat}/map-app-db:${APP_DB_TAG:-latest}
+    build: { context: .., dockerfile: services/app-db/Dockerfile }
+    environment:
+      POSTGRES_DB: jalat_map
+      POSTGRES_USER: jalat_map
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in deploy/.env}
+    volumes:
+      - app-db:/var/lib/postgresql
+    # No host port: use `docker compose exec app-db psql -U jalat_map jalat_map`.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jalat_map -d jalat_map"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
+
+volumes:
+  tile-cache:
+  # Named explicitly so a blue/green reimport can switch volumes (docs/operations/geocoding.md).
+  nominatim-db:
+    name: ${NOMINATIM_DB_VOLUME:-jalat-map_nominatim-db}
+  app-db:

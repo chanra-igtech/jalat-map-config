@@ -1,0 +1,51 @@
+{
+  "name": "jalat-map-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jalat Map Service: public API gateway and internal admin service",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start:gateway": "node dist/gateway/main.js",
+    "start:admin": "node dist/admin/main.js",
+    "dev:gateway": "tsc -p tsconfig.build.json && node --enable-source-maps dist/gateway/main.js",
+    "test": "jest",
+    "test:e2e": "jest --config e2e/jest-e2e.json --runInBand",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^11",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "~5.9"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "@nestjs/swagger": "^11",
+    "@nestjs/terminus": "^11",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "compression": "^1.8.2",
+    "express-basic-auth": "^1.2.1",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.1.1",
+    "nest-winston": "^2.0.0",
+    "pg": "^8.23.1",
+    "prom-client": "^15.1.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "winston": "^3.19.0"
+  }
+}

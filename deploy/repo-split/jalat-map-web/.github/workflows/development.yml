@@ -1,0 +1,31 @@
+name: CICD Workflow - Development
+
+# Every push to `development`: test, build, push to the dev SWR, deploy to the dev Swarm node.
+# The steps are in build-and-deploy.yml. Repository secrets (names as in the other Jalat services):
+#   DEV_REGISTRY, DEV_SWR_ORG_NAME, DEV_REGION, DEV_ACCESS_KEY_ID, DEV_SWR_LOGIN_KEY   SWR
+#   DEV_HOSTNAME, DEV_USERNAME, DEV_HUAWEI_PRIVATE_KEY                                  ssh to the dev node
+# The dev node is set up and run from jalat-map-platform (docs/operations/production.md there).
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+concurrency:
+  group: development
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    uses: ./.github/workflows/build-and-deploy.yml
+    with:
+      environment: development
+    secrets:
+      registry: ${{ secrets.DEV_REGISTRY }}
+      swr_org_name: ${{ secrets.DEV_SWR_ORG_NAME }}
+      region: ${{ secrets.DEV_REGION }}
+      access_key_id: ${{ secrets.DEV_ACCESS_KEY_ID }}
+      swr_login_key: ${{ secrets.DEV_SWR_LOGIN_KEY }}
+      hostname: ${{ secrets.DEV_HOSTNAME }}
+      username: ${{ secrets.DEV_USERNAME }}
+      private_key: ${{ secrets.DEV_HUAWEI_PRIVATE_KEY }}

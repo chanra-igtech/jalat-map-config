@@ -1,0 +1,75 @@
+# Health and status endpoints, private networks only. Included by every server, so they also
+# answer on plain HTTP when TLS is on (container healthcheck, host health URLs, Prometheus).
+
+# --- health / metrics ---
+location = /healthz {
+  access_log off;
+  default_type text/plain;
+  return 200 "ok\n";
+}
+# Dataset health: fetches a real tile from Martin, bypassing the cache, so a missing or
+# unreadable active dataset fails here even while nginx could serve stale tiles.
+location = /healthz/tiles {
+  access_log off;
+  proxy_pass http://martin/${HEALTH_TILE_PATH};
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_cache off;
+  allow 127.0.0.1;
+  allow 10.0.0.0/8;
+  allow 172.16.0.0/12;
+  allow 192.168.0.0/16;
+  deny all;
+}
+
+# Routing health (Valhalla). Resolved per request through Docker DNS, so nginx starts even
+# when the routing service is down or not deployed; this endpoint then returns 502.
+location = /healthz/routing {
+  access_log off;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $routing_upstream http://valhalla:8002;
+  proxy_pass $routing_upstream/status;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  allow 127.0.0.1;
+  allow 10.0.0.0/8;
+  allow 172.16.0.0/12;
+  allow 192.168.0.0/16;
+  deny all;
+}
+
+# API readiness (gateway + engines + database + Redis), private networks only.
+location = /healthz/api {
+  access_log off;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $gateway_health http://${GATEWAY_UPSTREAM}/health;
+  proxy_pass $gateway_health;
+  allow 127.0.0.1;
+  allow 10.0.0.0/8;
+  allow 172.16.0.0/12;
+  allow 192.168.0.0/16;
+  deny all;
+}
+
+# Web app (map-web), private networks only.
+location = /healthz/web {
+  access_log off;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $web_health http://${WEB_UPSTREAM}/healthz;
+  proxy_pass $web_health;
+  allow 127.0.0.1;
+  allow 10.0.0.0/8;
+  allow 172.16.0.0/12;
+  allow 192.168.0.0/16;
+  deny all;
+}
+
+location = /nginx_status {
+  stub_status;
+  access_log off;
+  allow 127.0.0.1;
+  allow 10.0.0.0/8;
+  allow 172.16.0.0/12;
+  allow 192.168.0.0/16;
+  deny all;
+}

@@ -1,0 +1,93 @@
+{
+  "description": "Routing profiles and graph checks for Cambodia. The gateway (Phase 5) maps its public profiles to these Valhalla costings; the pipeline validates every new graph with the checks before publishing. See docs/routing-limitations.md.",
+  "profiles": {
+    "car": {
+      "costing": "auto",
+      "costing_options": {},
+      "eta_factor": 1.0,
+      "notes": "Valhalla auto. Free-flow speeds: no traffic data. eta_factor 1.0 until calibrated."
+    },
+    "motorcycle": {
+      "costing": "motorcycle",
+      "costing_options": {
+        "exclude_tolls": true
+      },
+      "eta_factor": 1.0,
+      "notes": "exclude_tolls keeps motorbikes off the Phnom Penh-Sihanoukville Expressway (E4), where they are banned; OSM tags it toll=yes but not motorcycle=no (the validation checks toll roads stay motorway-only). No top_speed: capping speed changed the chosen path (Phnom Penh-Battambang 289 -> 351 km). eta_factor (applied by the gateway to durations, not to the path) is 1.0 until calibrated against Jalat driver GPS traces."
+    }
+  },
+  "graph_checks": {
+    "min_bytes": 50000000,
+    "origin": "Phnom Penh",
+    "connectivity_from_origin_to_all_sample_points": true,
+    "routes": [
+      {
+        "from": "Phnom Penh",
+        "to": "Siem Reap",
+        "profile": "car",
+        "km": [
+          283,
+          347
+        ]
+      },
+      {
+        "from": "Phnom Penh",
+        "to": "Siem Reap",
+        "profile": "motorcycle",
+        "km": [
+          283,
+          347
+        ]
+      },
+      {
+        "from": "Phnom Penh",
+        "to": "Battambang",
+        "profile": "car",
+        "km": [
+          260,
+          320
+        ]
+      },
+      {
+        "from": "Phnom Penh",
+        "to": "Sihanoukville",
+        "profile": "car",
+        "km": [
+          190,
+          235
+        ],
+        "min_motorway_km": 100
+      },
+      {
+        "from": "Phnom Penh",
+        "to": "Sihanoukville",
+        "profile": "motorcycle",
+        "km": [
+          205,
+          250
+        ],
+        "max_motorway_km": 0
+      }
+    ],
+    "toll_roads_must_be_motorways": true
+  },
+  "service_checks": {
+    "notes": "Run against the running services by `map-pipeline routing-check`. Points are generated with a fixed seed inside the bbox (west bank of Phnom Penh), so runs are comparable.",
+    "bbox": [
+      104.86,
+      11.52,
+      104.92,
+      11.6
+    ],
+    "seed": 42,
+    "matrix": {
+      "size": 10,
+      "max_ms": 500,
+      "runs": 5
+    },
+    "optimization": {
+      "profile": "motorcycle",
+      "drops": 15
+    }
+  }
+}

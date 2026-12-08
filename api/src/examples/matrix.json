@@ -1,0 +1,18 @@
+{
+  "profile": "motorcycle",
+  "etaFactor": 1,
+  "distancesM": [
+    [
+      2151,
+      3746,
+      4484
+    ]
+  ],
+  "durationsS": [
+    [
+      170,
+      309,
+      398
+    ]
+  ]
+}

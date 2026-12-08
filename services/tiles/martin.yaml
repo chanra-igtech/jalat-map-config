@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/maplibre/martin/main/schemas/config.json
+# Martin (vector-tile-server). It sits behind nginx, which handles TLS, CORS, the shared
+# tile cache and rate limiting.
+
+listen_addresses: 0.0.0.0:3000
+keep_alive: 75
+on_invalid: abort        # refuse to start if the active dataset is missing
+
+cors: false              # nginx sets the CORS headers
+# Browsers revalidate after 1 h. nginx's cache in front is purged on every dataset switch.
+cache_control: "public, max-age=3600, stale-while-revalidate=86400"
+
+cache:
+  size_mb: 512           # in-process cache for tiles, fonts and sprites
+
+mbtiles:
+  # A named source is opened once at startup. The `active` symlink is swapped atomically
+  # on publish or rollback, and the host wrapper restarts Martin so it opens the new file.
+  sources:
+    cambodia: /map-data/cambodia/active/cambodia.mbtiles
+
+fonts:
+  paths:
+    - /srv/martin/fonts
+  # The styles ask for "Noto Sans <style>". MapLibre loads one glyph per codepoint, so each
+  # stack falls back to Noto Sans Khmer for Khmer codepoints. Khmer still renders
+  # unshaped; see docs/khmer-labels.md.
+  aliases:
+    Noto Sans Regular: [Noto Sans Regular, Noto Sans Khmer Regular]
+    Noto Sans Bold: [Noto Sans Bold, Noto Sans Khmer Bold]
+    Noto Sans Italic: [Noto Sans Italic, Noto Sans Khmer Regular]
+
+sprites:
+  paths:
+    - /srv/martin/sprites/osm-bright
+    - /srv/martin/sprites/positron

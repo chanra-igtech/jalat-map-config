@@ -1,0 +1,183 @@
+# promtool test rules alerts.test.yml   (run by deploy/monitoring/test.sh)
+# promtool's clock starts at 0, so "timestamps" below are seconds relative to the test start.
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - name: a target down for 3 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="martin", instance="10.0.1.5:3000"}'
+        values: "1 0 0 0 0 0"
+    alert_rule_test:
+      - { eval_time: 3m, alertname: TargetDown, exp_alerts: [] }
+      - eval_time: 5m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: martin, instance: "10.0.1.5:3000" }
+            exp_annotations:
+              summary: "martin target 10.0.1.5:3000 is down"
+              description: "Prometheus can't scrape it for 3 minutes. Check `docker service ps jalat-map_martin`."
+
+  - name: a crash loop, not a rolling update
+    interval: 1m
+    input_series:
+      # vroom: 4 containers in 10 minutes, 1 running now
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_vroom", name="a"}', values: "1 1 stale" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_vroom", name="b"}', values: "_ _ 2 2 stale" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_vroom", name="c"}', values: "_ _ _ _ 3 3 stale" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_vroom", name="d"}', values: "_ _ _ _ _ _ 4 4 4 4 4" }
+      # gateway: rolling update of 2 replicas
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_gateway", name="g1"}', values: "1 1 stale" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_gateway", name="g2"}', values: "1 1 1 stale" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_gateway", name="g3"}', values: "_ 2 2 2 2 2 2 2 2 2 2" }
+      - { series: 'container_start_time_seconds{container_label_com_docker_swarm_service_name="jalat-map_gateway", name="g4"}', values: "_ _ 3 3 3 3 3 3 3 3 3" }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ContainerCrashLooping
+        exp_alerts:
+          - exp_labels: { severity: critical, container_label_com_docker_swarm_service_name: jalat-map_vroom }
+            exp_annotations:
+              summary: "jalat-map_vroom replaced 3 containers in 30 minutes"
+              description: "The service keeps failing. `docker service ps --no-trunc jalat-map_vroom` shows why."
+
+  - name: map dataset older than 14 days, and missing
+    interval: 1m
+    input_series:
+      - { series: 'map_dataset_osm_timestamp_seconds{region="cambodia", version="2026-11-20", instance="a"}', values: "-1296000x80" }   # 15 days before the start
+    alert_rule_test:
+      - { eval_time: 50m, alertname: MapDatasetTooOld, exp_alerts: [] }
+      - eval_time: 70m
+        alertname: MapDatasetTooOld
+        exp_alerts:
+          - exp_labels: { severity: warning, region: cambodia }
+            exp_annotations:
+              summary: "The cambodia map data is 15d 1h 10m 0s old"
+              description: "The weekly pipeline run hasn't published a new dataset for over 14 days. See the pipeline log and docs/operations/dataset-versioning.md."
+      - { eval_time: 70m, alertname: MapDatasetMissing, exp_alerts: [] }
+
+  - name: no dataset reported at all
+    interval: 1m
+    input_series:
+      - { series: 'up{job="gateway"}', values: "1x20" }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: MapDatasetMissing
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "No gateway reports an active map dataset"
+              description: "The gateway can't read /map-data/<region>/active/manifest.json, or no gateway is running."
+
+  - name: Nominatim replication lag
+    interval: 1m
+    input_series:
+      - { series: 'geocoder_data_timestamp_seconds{engine="nominatim", instance="a"}', values: "-180000x80" }   # 50 hours before the start
+      - { series: 'geocoder_data_timestamp_seconds{engine="nominatim", instance="b"}', values: "-180000x80" }
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: GeocoderReplicationLag
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Nominatim data is 2d 3h 10m 0s behind"
+              description: "The daily geocoding update (geocoding-update.sh) hasn't applied OSM diffs for over 48 hours."
+
+  - name: scheduled jobs
+    interval: 1m
+    input_series:
+      - { series: 'jalat_map_job_last_run_success{task="update", region="cambodia"}', values: "1 1 0 0" }
+      - { series: 'jalat_map_job_last_success_timestamp_seconds{task="backup-app-db", region="all"}', values: "-200000x5" }
+      - { series: 'jalat_map_job_max_age_seconds{task="backup-app-db", region="all"}', values: "180000x5" }
+      - { series: 'jalat_map_job_last_success_timestamp_seconds{task="update", region="cambodia"}', values: "-1000x5" }
+      - { series: 'jalat_map_job_max_age_seconds{task="update", region="cambodia"}', values: "691200x5" }
+    alert_rule_test:
+      - { eval_time: 1m, alertname: ScheduledJobFailed, exp_alerts: [] }
+      - eval_time: 3m
+        alertname: ScheduledJobFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, task: update, region: cambodia }
+            exp_annotations:
+              summary: "Scheduled job update (cambodia) failed"
+              description: "Its last run failed. See /var/log/jalat-map/ on the host."
+      - eval_time: 3m
+        alertname: ScheduledJobOverdue
+        exp_alerts:
+          - exp_labels: { severity: warning, task: backup-app-db, region: all }
+            exp_annotations:
+              summary: "Scheduled job backup-app-db (all) hasn't succeeded for 2d 7h 36m 20s"
+              description: "Check the host crontab and /var/log/jalat-map/."
+
+  - name: API 5xx rate above 1%
+    interval: 1m
+    input_series:
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/api/v1/routing/route", status="200"}', values: "0+600x20" }
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/api/v1/routing/route", status="503"}', values: "0+12x20" }
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/health", status="503"}', values: "0+600x20" }
+    alert_rule_test:
+      - { eval_time: 4m, alertname: GatewayHighErrorRate, exp_alerts: [] }
+      - eval_time: 12m
+        alertname: GatewayHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "1.961% of API requests fail with 5xx"
+              description: "Over 1% for 5 minutes. upstream_request_duration_seconds{outcome!=\"ok\"} shows which engine."
+
+  - name: API 5xx rate below 1% (health checks excluded)
+    interval: 1m
+    input_series:
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/api/v1/routing/route", status="200"}', values: "0+600x20" }
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/api/v1/routing/route", status="503"}', values: "0+3x20" }
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/health", status="503"}', values: "0+600x20" }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: GatewayHighErrorRate, exp_alerts: [] }
+
+  - name: geocoding p95 above 300 ms
+    interval: 1m
+    input_series:
+      - { series: 'http_request_duration_seconds_bucket{job="gateway", route="/api/v1/geocoding/search", status="200", le="0.1"}', values: "0+20x30" }
+      - { series: 'http_request_duration_seconds_bucket{job="gateway", route="/api/v1/geocoding/search", status="200", le="0.25"}', values: "0+50x30" }
+      - { series: 'http_request_duration_seconds_bucket{job="gateway", route="/api/v1/geocoding/search", status="200", le="0.5"}', values: "0+100x30" }
+      - { series: 'http_request_duration_seconds_bucket{job="gateway", route="/api/v1/geocoding/search", status="200", le="+Inf"}', values: "0+100x30" }
+      - { series: 'http_request_duration_seconds_count{job="gateway", route="/api/v1/geocoding/search", status="200"}', values: "0+100x30" }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: GeocodingLatencyHigh, exp_alerts: [] }
+      - eval_time: 20m
+        alertname: GeocodingLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Geocoding p95 is 475ms (limit 300 ms)"
+      - { eval_time: 20m, alertname: RoutingLatencyHigh, exp_alerts: [] }
+
+  - name: disk over 80%, not over 92%
+    interval: 1m
+    input_series:
+      - { series: 'node_filesystem_avail_bytes{fstype="ext4", mountpoint="/srv", device="/dev/vdb"}', values: "15x20" }
+      - { series: 'node_filesystem_size_bytes{fstype="ext4", mountpoint="/srv", device="/dev/vdb"}', values: "100x20" }
+      - { series: 'node_filesystem_avail_bytes{fstype="tmpfs", mountpoint="/run", device="tmpfs"}', values: "1x20" }
+      - { series: 'node_filesystem_size_bytes{fstype="tmpfs", mountpoint="/run", device="tmpfs"}', values: "100x20" }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: { severity: warning, fstype: ext4, mountpoint: /srv, device: /dev/vdb }
+            exp_annotations:
+              summary: "/srv is 85% full"
+              description: "Over 80%. Map datasets, Nominatim and the tile cache live here. See docs/operations/production.md (disk)."
+      - { eval_time: 15m, alertname: DiskSpaceCritical, exp_alerts: [] }
+
+  - name: certificate expiring within 14 days
+    interval: 1m
+    input_series:
+      - { series: 'probe_ssl_earliest_cert_expiry{job="probe-tls", probe="tls", instance="https://nginx:8443/healthz"}', values: "604800x20" }   # 7 days
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CertificateExpiringSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, job: probe-tls, probe: tls, instance: "https://nginx:8443/healthz" }
+            exp_annotations:
+              summary: "The edge certificate expires in 6d 23h 45m 0s"
+              description: "certbot renews 30 days before expiry, so this means renewal is failing. Check `docker service logs jalat-map_certbot`."

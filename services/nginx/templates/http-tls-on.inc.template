@@ -1,0 +1,6 @@
+# TLS_MODE=on: public clients are redirected to HTTPS. Callers inside the private networks
+# (the gateway reading /styles/, Prometheus probes, host scripts) are served over HTTP.
+if ($redirect_to_https) {
+  return 301 https://$host$request_uri;
+}
+include /etc/nginx/conf.d/site.inc;

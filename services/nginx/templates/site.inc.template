@@ -1,0 +1,112 @@
+# Public locations: tiles, styles, fonts, web app, API. Included by the HTTP server
+# (TLS_MODE=off) or the HTTPS server (TLS_MODE=on).
+
+# --- vector tiles, fonts, sprites, TileJSON → Martin ---
+location /tiles/ {
+  limit_req zone=tiles_per_ip burst=${TILE_RATE_BURST} nodelay;
+
+  proxy_pass http://martin/;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  # Martin builds TileJSON tile URLs from these headers.
+  proxy_set_header X-Rewrite-URL $request_uri;
+  proxy_set_header X-Forwarded-Host $http_host;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  # Always fetch gzip from Martin and cache one copy. `gunzip` decompresses it for the
+  # rare client that can't accept gzip.
+  proxy_set_header Accept-Encoding gzip;
+  gunzip on;
+
+  proxy_cache tiles;
+  proxy_cache_key $tiles_cache_prefix$request_uri;
+  proxy_cache_valid 200 204 7d;
+  proxy_cache_valid 404 1m;
+  proxy_cache_lock on;
+  proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+  proxy_cache_background_update on;
+  # Martin's Cache-Control (1 h) is for browsers. nginx keeps entries until the next purge.
+  proxy_ignore_headers Cache-Control Expires;
+  add_header X-Cache-Status $upstream_cache_status always;
+  add_header Access-Control-Allow-Origin "${CORS_ALLOW_ORIGIN}" always;
+}
+
+# Martin's catalog and metrics are internal only.
+location ~ ^/tiles/(catalog|_/metrics|health)$ { return 404; }
+
+# --- styles: {PUBLIC_URL} is replaced with this request's origin ---
+location /styles/ {
+  alias /usr/share/nginx/styles/;
+  default_type application/json;
+  sub_filter_types application/json;
+  sub_filter_once off;
+  sub_filter '{PUBLIC_URL}' '$public_scheme://$http_host';
+  add_header Cache-Control "public, max-age=300";
+  add_header Access-Control-Allow-Origin "${CORS_ALLOW_ORIGIN}" always;
+}
+
+# --- font files referenced by the styles' `font-faces` ---
+location /fonts/ {
+  alias /usr/share/nginx/fonts/;
+  types { font/ttf ttf; }
+  gzip on;
+  gzip_types font/ttf;
+  add_header Cache-Control "public, max-age=2592000";
+  add_header Access-Control-Allow-Origin "${CORS_ALLOW_ORIGIN}" always;
+}
+
+# --- web app (map-web) ---
+# Resolved per request through Docker DNS, so the edge starts without the web service; `/` then
+# returns 502 while tiles, styles and the API keep working.
+location / {
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $web_upstream http://${WEB_UPSTREAM};
+  proxy_pass $web_upstream;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  proxy_cache off;
+}
+
+# --- API gateway (/api/v1/..., Swagger at /api/docs) ---
+# Resolved per request through Docker DNS, so the edge starts without the gateway.
+location /api/ {
+  limit_req zone=api_per_ip burst=${API_RATE_BURST} nodelay;
+  client_max_body_size 1m;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $gateway_upstream http://${GATEWAY_UPSTREAM};
+  proxy_pass $gateway_upstream;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  proxy_set_header X-Request-Id $api_request_id;
+  proxy_read_timeout 60s;
+  proxy_cache off;
+}
+
+# Web app runtime settings, kept at the edge so the web image is the same in every environment. DEMO_API_KEY should be a browser key restricted to this site's
+# origin (allowedOrigins) with a low rate limit: anything sent to browsers is public.
+location = /config.json {
+  default_type application/json;
+  add_header Cache-Control "no-store" always;
+  return 200 '{"apiBaseUrl":"/api/v1","apiKey":"${DEMO_API_KEY}"}';
+}
+
+# --- Grafana (Phase 6 monitoring), behind its own login. OPS_ALLOW limits who reaches it
+# (a CIDR, or `all`). Resolved per request, so the edge runs without the monitoring stack.
+location /grafana/ {
+  allow ${OPS_ALLOW};
+  deny all;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $grafana_upstream http://${GRAFANA_UPSTREAM};
+  proxy_pass $grafana_upstream;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection $connection_upgrade;
+}

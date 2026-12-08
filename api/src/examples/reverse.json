@@ -1,0 +1,61 @@
+{
+  "lat": 11.5696,
+  "lon": 104.9211,
+  "address": {
+    "houseNumber": null,
+    "street": "Samdech Sangkhak Neayok Souk (Street 136)",
+    "village": null,
+    "commune": {
+      "name": "Phsar Thmei Ti Muoy",
+      "nameEn": "Phsar Thmei Ti Muoy",
+      "nameKm": null,
+      "type": "sangkat",
+      "typeLabel": "Sangkat",
+      "code": 120201,
+      "pcode": "KHM.012.002.001",
+      "distanceM": 0
+    },
+    "district": {
+      "name": "Doun Penh",
+      "nameEn": "Doun Penh",
+      "nameKm": "ដូនពេញ",
+      "type": "khan",
+      "typeLabel": "Khan",
+      "code": 1202,
+      "pcode": "KHM.012.002",
+      "distanceM": 0
+    },
+    "province": {
+      "name": "Phnom Penh",
+      "nameEn": "Phnom Penh",
+      "nameKm": "ភ្នំពេញ",
+      "type": "capital",
+      "typeLabel": "Capital",
+      "code": 12,
+      "pcode": "KHM.012",
+      "distanceM": 0
+    },
+    "postalCode": null,
+    "country": "Cambodia",
+    "countryCode": "KH",
+    "formatted": "Samdech Sangkhak Neayok Souk (Street 136), Sangkat Phsar Thmei Ti Muoy, Khan Doun Penh, Phnom Penh, Cambodia"
+  },
+  "sources": {
+    "houseNumber": null,
+    "street": "osm",
+    "village": null,
+    "commune": "cod-ab",
+    "district": "cod-ab",
+    "province": "cod-ab",
+    "postalCode": null
+  },
+  "place": {
+    "id": "N6337621907",
+    "name": null,
+    "category": "shop",
+    "type": "jewelry",
+    "lat": 11.5691709,
+    "lon": 104.9207477,
+    "distanceM": 61
+  }
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Jalat map platform demo: Cambodia map, search, pickup and delivery stops" />
+    <title>Jalat Map · Cambodia</title>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel" aria-label="Trip planner">
+        <header class="panel-header">
+          <h1>Jalat Map</h1>
+          <button type="button" class="panel-toggle" aria-expanded="true" aria-controls="panel-body">Hide</button>
+        </header>
+
+        <div class="panel-body" id="panel-body">
+          <section class="search" role="search">
+            <label for="search-input" class="visually-hidden">Search places</label>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Search a place · ស្វែងរកទីកន្លែង" />
+            <p class="hint" id="search-hint"></p>
+            <ul class="search-results" id="search-results" role="listbox" aria-label="Search results"></ul>
+          </section>
+
+          <section aria-labelledby="add-heading">
+            <h2 id="add-heading">Click the map to add</h2>
+            <div class="segmented" role="radiogroup" aria-label="Next map click sets">
+              <button type="button" role="radio" data-mode="pickup" aria-checked="true">Pickup</button>
+              <button type="button" role="radio" data-mode="delivery" aria-checked="false">Delivery</button>
+              <button type="button" role="radio" data-mode="driver" aria-checked="false">Driver</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="vehicle-heading">
+            <h2 id="vehicle-heading">Vehicle</h2>
+            <div class="segmented" role="radiogroup" aria-label="Vehicle">
+              <button type="button" role="radio" data-profile="motorcycle" aria-checked="true">Motorcycle</button>
+              <button type="button" role="radio" data-profile="car" aria-checked="false">Car</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="stops-heading">
+            <div class="row">
+              <h2 id="stops-heading">Stops</h2>
+              <button type="button" class="link" id="optimize-button" hidden>Optimise order</button>
+              <button type="button" class="link" id="fit-button">Fit</button>
+              <button type="button" class="link" id="clear-button">Clear</button>
+            </div>
+            <ol class="stops" id="stops"></ol>
+            <p class="hint" id="stops-empty">No stops yet. Click the map or pick a search result.</p>
+          </section>
+
+          <section class="summary" id="summary" aria-live="polite" hidden>
+            <div class="totals">
+              <div><span class="label">Distance</span><strong id="total-distance">–</strong></div>
+              <div><span class="label">ETA</span><strong id="total-duration">–</strong></div>
+            </div>
+            <p class="warning" id="route-note"></p>
+          </section>
+        </div>
+
+        <footer class="panel-footer">
+          <label>Style
+            <select id="style-select"></select>
+          </label>
+          <div class="segmented small" role="radiogroup" aria-label="Map label language">
+            <button type="button" role="radio" data-lang="km" aria-checked="false" lang="km">ខ្មែរ</button>
+            <button type="button" role="radio" data-lang="en" aria-checked="false">EN</button>
+            <button type="button" role="radio" data-lang="bilingual" aria-checked="true">Both</button>
+          </div>
+        </footer>
+      </aside>
+      <main id="map" class="map" aria-label="Map of Cambodia"></main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

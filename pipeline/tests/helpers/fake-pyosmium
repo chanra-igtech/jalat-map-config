@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Stand-in for pyosmium-up-to-date in tests.
+#   FAKE_PYOSMIUM=none    -> "No new updates found.", exit 3
+#   FAKE_PYOSMIUM=uptodate-> "File is already up to date.", exit 0, no output
+#   FAKE_PYOSMIUM=error   -> server error, exit 3
+#   FAKE_PYOSMIUM=apply   -> writes a new PBF *without* header bbox (as pyosmium does), exit 0
+set -euo pipefail
+out=""; prev=""
+for a in "$@"; do [[ "$prev" == -o ]] && out="$a"; prev="$a"; done
+case "${FAKE_PYOSMIUM:-none}" in
+  none) echo "INFO: No new updates found." >&2; exit 3 ;;
+  uptodate) echo "INFO: File is already up to date." >&2; exit 0 ;;
+  error) echo "ERROR: Cannot download state information." >&2; exit 3 ;;
+  apply)
+    bash "$(dirname "$(readlink -f "$0")")/make_pbf.sh" "$out.tmp.pbf" 2026-12-09T21:00:00Z diffed
+    osmium cat "$out.tmp.pbf" -o "$out" -f pbf --overwrite \
+      --output-header=osmosis_replication_timestamp=2026-12-09T21:00:00Z
+    # Remove the header bbox the way pyosmium output lacks it: rewrite via OPL
+    osmium cat "$out" -f opl -o "$out.opl" --overwrite
+    osmium cat "$out.opl" -o "$out" -f pbf --overwrite \
+      --output-header=osmosis_replication_timestamp=2026-12-09T21:00:00Z
+    rm -f "$out.tmp.pbf" "$out.opl"
+    echo "INFO: Downloaded until 2. Server has data available until 2." >&2 ;;
+esac

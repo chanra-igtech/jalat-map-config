@@ -1,0 +1,264 @@
+{
+ "problem": {
+  "vehicles": [
+   {
+    "id": 1,
+    "profile": "motorcycle",
+    "start_index": 0
+   }
+  ],
+  "jobs": [],
+  "shipments": [
+   {
+    "pickup": {
+     "id": 1,
+     "location_index": 1,
+     "service": 60
+    },
+    "delivery": {
+     "id": 1,
+     "location_index": 2,
+     "service": 120
+    }
+   },
+   {
+    "pickup": {
+     "id": 2,
+     "location_index": 1,
+     "service": 60
+    },
+    "delivery": {
+     "id": 2,
+     "location_index": 3,
+     "service": 120
+    }
+   },
+   {
+    "pickup": {
+     "id": 3,
+     "location_index": 1,
+     "service": 60
+    },
+    "delivery": {
+     "id": 3,
+     "location_index": 4,
+     "service": 120
+    }
+   }
+  ],
+  "matrices": {
+   "motorcycle": {
+    "durations": [
+     [
+      0,
+      236,
+      170,
+      304,
+      549
+     ],
+     [
+      258,
+      0,
+      290,
+      428,
+      611
+     ],
+     [
+      187,
+      301,
+      0,
+      470,
+      875
+     ],
+     [
+      313,
+      401,
+      448,
+      0,
+      483
+     ],
+     [
+      525,
+      570,
+      660,
+      455,
+      0
+     ]
+    ],
+    "distances": [
+     [
+      0,
+      3063,
+      2151,
+      3751,
+      5863
+     ],
+     [
+      2539,
+      0,
+      2688,
+      5198,
+      5855
+     ],
+     [
+      2295,
+      2745,
+      0,
+      5916,
+      10143
+     ],
+     [
+      3499,
+      4680,
+      5492,
+      0,
+      4537
+     ],
+     [
+      5734,
+      5614,
+      7727,
+      4369,
+      0
+     ]
+    ]
+   }
+  }
+ },
+ "solution": {
+  "code": 0,
+  "summary": {
+   "cost": 1479,
+   "routes": 1,
+   "unassigned": 0,
+   "setup": 0,
+   "service": 540,
+   "duration": 1479,
+   "waiting_time": 0,
+   "priority": 0,
+   "distance": 16204,
+   "violations": [],
+   "computing_times": {
+    "loading": 14,
+    "solving": 12,
+    "routing": 0
+   }
+  },
+  "unassigned": [],
+  "routes": [
+   {
+    "vehicle": 1,
+    "cost": 1479,
+    "setup": 0,
+    "service": 540,
+    "duration": 1479,
+    "waiting_time": 0,
+    "priority": 0,
+    "distance": 16204,
+    "steps": [
+     {
+      "type": "start",
+      "location_index": 0,
+      "setup": 0,
+      "service": 0,
+      "waiting_time": 0,
+      "arrival": 0,
+      "duration": 0,
+      "violations": [],
+      "distance": 0
+     },
+     {
+      "type": "pickup",
+      "location_index": 1,
+      "id": 3,
+      "setup": 0,
+      "service": 60,
+      "waiting_time": 0,
+      "job": 3,
+      "arrival": 236,
+      "duration": 236,
+      "violations": [],
+      "distance": 3063
+     },
+     {
+      "type": "pickup",
+      "location_index": 1,
+      "id": 2,
+      "setup": 0,
+      "service": 60,
+      "waiting_time": 0,
+      "job": 2,
+      "arrival": 296,
+      "duration": 236,
+      "violations": [],
+      "distance": 3063
+     },
+     {
+      "type": "pickup",
+      "location_index": 1,
+      "id": 1,
+      "setup": 0,
+      "service": 60,
+      "waiting_time": 0,
+      "job": 1,
+      "arrival": 356,
+      "duration": 236,
+      "violations": [],
+      "distance": 3063
+     },
+     {
+      "type": "delivery",
+      "location_index": 2,
+      "id": 1,
+      "setup": 0,
+      "service": 120,
+      "waiting_time": 0,
+      "job": 1,
+      "arrival": 706,
+      "duration": 526,
+      "violations": [],
+      "distance": 5751
+     },
+     {
+      "type": "delivery",
+      "location_index": 3,
+      "id": 2,
+      "setup": 0,
+      "service": 120,
+      "waiting_time": 0,
+      "job": 2,
+      "arrival": 1296,
+      "duration": 996,
+      "violations": [],
+      "distance": 11667
+     },
+     {
+      "type": "delivery",
+      "location_index": 4,
+      "id": 3,
+      "setup": 0,
+      "service": 120,
+      "waiting_time": 0,
+      "job": 3,
+      "arrival": 1899,
+      "duration": 1479,
+      "violations": [],
+      "distance": 16204
+     },
+     {
+      "type": "end",
+      "location_index": 4,
+      "setup": 0,
+      "service": 0,
+      "waiting_time": 0,
+      "arrival": 2019,
+      "duration": 1479,
+      "violations": [],
+      "distance": 16204
+     }
+    ],
+    "violations": []
+   }
+  ]
+ }
+}

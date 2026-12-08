@@ -1,0 +1,21 @@
+# Geographic data is never committed (it lives in MAP_DATA_DIR)
+/map-data/
+*.osm.pbf
+*.mbtiles
+!pipeline/tests/**
+
+# Env and secrets
+.env
+deploy/.env
+deploy/secrets/
+
+# Node
+node_modules/
+dist/
+coverage/
+.DS_Store
+
+# Test output
+test-results/
+playwright-report/
+*.log

@@ -1,0 +1,499 @@
+# Jalat Map Service: production stack for a single Docker Swarm node.
+#
+#   deploy/scripts/deploy.sh          (reads /etc/jalat-map/stack.env, checks it, deploys)
+#
+# Everything here comes from the environment of `docker stack deploy`; deploy.sh loads it from
+# /etc/jalat-map/stack.env (see deploy/stack.env.example). Secrets are files in SECRETS_DIR,
+# turned into Docker secrets named <name>_v<SECRETS_VERSION>: to rotate one, write the new file,
+# bump SECRETS_VERSION and deploy again (docs/operations/production.md).
+#
+# Image versions: PLATFORM_TAG (edge, tiles, routing, optimisation, app-db; this repository),
+# API_TAG (gateway, admin; jalat-map-api) and WEB_TAG (web; jalat-map-web). deploy.sh keeps them
+# in /etc/jalat-map/versions.env, and each repository's CI changes only its own:
+#   deploy.sh --set api=<sha>
+#
+# Not in the stack: the pipeline (one-shot `docker run` from cron, pipeline/bin/), backups
+# (deploy/backup/backup.sh from cron) and the admin CLI (deploy/scripts/admin.sh).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+x-restart: &restart
+  condition: any
+  delay: 5s
+  window: 60s
+
+x-api-env: &api-env
+  NODE_ENV: production
+  LOG_LEVEL: ${API_LOG_LEVEL:-info}
+  REGION: ${REGION:-cambodia}
+  MAP_DATA_DIR: /map-data
+  DATABASE_URL: postgresql://jalat_map@app-db:5432/jalat_map
+  DATABASE_PASSWORD_FILE: /run/secrets/app_db_password
+  REDIS_URL: redis://redis:6379
+  API_KEY_PEPPER_FILE: /run/secrets/api_key_pepper
+  PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://maps.example.com}
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+  SWAGGER_USER: ${SWAGGER_USER:-docs}
+  SWAGGER_PASSWORD_FILE: /run/secrets/swagger_password
+  ETA_FACTOR_CAR: ${ETA_FACTOR_CAR:-}
+  ETA_FACTOR_MOTORCYCLE: ${ETA_FACTOR_MOTORCYCLE:-}
+
+services:
+  # ---------------------------------------------------------------- edge
+  nginx:
+    image: ${REGISTRY:-jalat}/map-edge:${PLATFORM_TAG:-latest}
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?set SERVER_NAME, e.g. maps.example.com}
+      TLS_MODE: ${TLS_MODE:-on}
+      HSTS_HEADER: ${HSTS_HEADER:-max-age=31536000}
+      SELF_SIGNED_DAYS: ${SELF_SIGNED_DAYS:-30}
+      TILE_CACHE_MAX_SIZE: ${TILE_CACHE_MAX_SIZE:-5g}
+      TILE_RATE_LIMIT: ${TILE_RATE_LIMIT:-50r/s}
+      TILE_RATE_BURST: ${TILE_RATE_BURST:-200}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-20r/s}
+      API_RATE_BURST: ${API_RATE_BURST:-40}
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-*}
+      DEMO_API_KEY: ${DEMO_API_KEY:-}
+      OPS_ALLOW: ${OPS_ALLOW:-all}
+      WEB_UPSTREAM: web:8080
+    # Host mode: nginx sees real client addresses (per-IP limits, private-only health
+    # endpoints). Swarm's ingress mesh would show every client as a 10.x address.
+    ports:
+      - { target: 8080, published: "${EDGE_HTTP_PORT:-80}", protocol: tcp, mode: host }
+      - { target: 8443, published: "${EDGE_HTTPS_PORT:-443}", protocol: tcp, mode: host }
+    volumes:
+      - tile-cache:/var/cache/nginx
+      - acme:/var/www/acme:ro
+      - certs:/etc/nginx/certs:ro
+    networks: [internal, monitoring]
+    deploy:
+      # Host-mode ports can't be held by two tasks: replace in place (a few seconds).
+      update_config: { order: stop-first, failure_action: rollback, monitor: 30s }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "2", memory: 512M }
+        reservations: { memory: 64M }
+    logging: *logging
+
+  # Let's Encrypt (HTTP-01 through nginx). Copies the certificate to the `certs` volume, owned by
+  # the unprivileged nginx user, which reloads within a minute (services/nginx/40-tls.sh).
+  certbot:
+    image: certbot/certbot:v5.10.0
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap 'exit 0' TERM
+        while :; do
+          if certbot certonly --webroot -w /var/www/acme --cert-name map -d "$$CERTBOT_DOMAINS" \
+               --email "$$CERTBOT_EMAIL" --agree-tos --non-interactive --keep-until-expiring $$CERTBOT_EXTRA_ARGS; then
+            live=/etc/letsencrypt/live/map
+            install -m 0600 -o 101 -g 101 "$$live/privkey.pem" /certs/privkey.pem.new
+            install -m 0644 -o 101 -g 101 "$$live/fullchain.pem" /certs/fullchain.pem.new
+            mv /certs/privkey.pem.new /certs/privkey.pem && mv /certs/fullchain.pem.new /certs/fullchain.pem
+          fi
+          sleep 12h & wait $$!
+        done
+    environment:
+      CERTBOT_DOMAINS: ${CERTBOT_DOMAINS:?set CERTBOT_DOMAINS (deploy.sh defaults it to SERVER_NAME)}
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:-}
+      CERTBOT_EXTRA_ARGS: ${CERTBOT_EXTRA_ARGS:-}
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/acme
+      - certs:/certs
+    networks: [internal]
+    deploy:
+      replicas: ${CERTBOT_REPLICAS:-1}
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+    logging: *logging
+
+  # ---------------------------------------------------------------- map services
+  martin:
+    image: ${REGISTRY:-jalat}/map-tiles:${PLATFORM_TAG:-latest}
+    volumes:
+      - ${MAP_DATA_DIR:-/srv/map-data}:/map-data:ro
+    networks: [internal]
+    deploy:
+      # start-first: the reload after a dataset publish (`service update --force`) has no gap.
+      update_config: { order: start-first, failure_action: rollback, monitor: 20s }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "2", memory: "${MARTIN_MEM_LIMIT:-512M}" }
+        reservations: { memory: 64M }
+    logging: *logging
+
+  valhalla:
+    image: ${REGISTRY:-jalat}/map-routing:${PLATFORM_TAG:-latest}
+    environment:
+      REGION: ${REGION:-cambodia}
+      VALHALLA_THREADS: ${VALHALLA_THREADS:-6}
+      MIN_REACHABILITY: ${VALHALLA_MIN_REACHABILITY:-200}
+    volumes:
+      - ${MAP_DATA_DIR:-/srv/map-data}:/map-data:ro
+    networks: [internal]
+    deploy:
+      update_config: { order: start-first, failure_action: rollback, monitor: 30s }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "${VALHALLA_CPUS:-6}", memory: "${VALHALLA_MEM_LIMIT:-2G}" }
+        reservations: { memory: "${VALHALLA_MEM_RESERVATION:-512M}" }
+    logging: *logging
+
+  vroom:
+    image: ${REGISTRY:-jalat}/map-optimization:${PLATFORM_TAG:-latest}
+    environment:
+      SOLVE_TIMEOUT_S: ${VROOM_SOLVE_TIMEOUT_S:-10}
+      MAX_CONCURRENT: ${VROOM_MAX_CONCURRENT:-4}
+    networks: [internal]
+    deploy:
+      update_config: { order: start-first, failure_action: rollback }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "2", memory: "${VROOM_MEM_LIMIT:-512M}" }
+    logging: *logging
+
+  nominatim:
+    image: mediagis/nominatim:5.3.3
+    # The image has no *_FILE support: read the password from the secret, then start as usual.
+    entrypoint: ["/bin/sh", "-c", "export NOMINATIM_PASSWORD=\"$$(cat /run/secrets/nominatim_password)\"; exec /app/start.sh"]
+    environment:
+      PBF_PATH: /map-data/${REGION:-cambodia}/source/${REGION:-cambodia}-latest.osm.pbf
+      REPLICATION_URL: ${NOMINATIM_REPLICATION_URL:-https://download.geofabrik.de/asia/cambodia/updates/}
+      UPDATE_MODE: none   # updates are driven by pipeline/bin/geocoding-update.sh (cron)
+      IMPORT_STYLE: full
+      IMPORT_WIKIPEDIA: /map-data/shared/nominatim/wikimedia-importance.csv.gz
+      THREADS: ${NOMINATIM_THREADS:-6}
+      GUNICORN_WORKERS: ${NOMINATIM_WORKERS:-4}
+      POSTGRES_SHARED_BUFFERS: ${NOMINATIM_PG_SHARED_BUFFERS:-2GB}
+      POSTGRES_MAINTENANCE_WORK_MEM: ${NOMINATIM_PG_MAINTENANCE_WORK_MEM:-2GB}
+      POSTGRES_AUTOVACUUM_WORK_MEM: 512MB
+      POSTGRES_WORK_MEM: 64MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: ${NOMINATIM_PG_EFFECTIVE_CACHE_SIZE:-6GB}
+      NOMINATIM_DEFAULT_LANGUAGE: en
+    secrets: [nominatim_password]
+    volumes:
+      - ${MAP_DATA_DIR:-/srv/map-data}:/map-data:ro
+      - nominatim-db:/var/lib/postgresql/16/main
+      - type: tmpfs
+        target: /dev/shm
+        tmpfs: { size: 1073741824 }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/status | grep -q OK"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2h   # the first start imports the PBF
+    stop_grace_period: 1m
+    networks: [internal]
+    deploy:
+      update_config: { order: stop-first }   # one PostgreSQL per data volume
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "6", memory: "${NOMINATIM_MEM_LIMIT:-8G}" }
+        reservations: { memory: "${NOMINATIM_MEM_RESERVATION:-4G}" }
+    logging: *logging
+
+  # ---------------------------------------------------------------- web app
+  # Static app from the jalat-map-web repository; nginx proxies `/` here. Its runtime settings
+  # (/config.json) come from the edge.
+  web:
+    image: ${REGISTRY:-jalat}/map-web:${WEB_TAG:-latest}
+    networks: [internal]
+    deploy:
+      replicas: ${WEB_REPLICAS:-2}
+      update_config: { parallelism: 1, delay: 5s, order: start-first, failure_action: rollback, monitor: 20s }
+      rollback_config: { parallelism: 1, order: start-first }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.5", memory: 64M }
+        reservations: { memory: 16M }
+    logging: *logging
+
+  # ---------------------------------------------------------------- API
+  gateway:
+    image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
+    environment:
+      <<: *api-env
+    secrets: [app_db_password, api_key_pepper, swagger_password]
+    volumes:
+      - ${MAP_DATA_DIR:-/srv/map-data}:/map-data:ro
+    networks: [internal]
+    deploy:
+      replicas: ${GATEWAY_REPLICAS:-2}
+      update_config: { parallelism: 1, delay: 10s, order: start-first, failure_action: rollback, monitor: 30s }
+      rollback_config: { parallelism: 1, order: start-first }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "1", memory: "${GATEWAY_MEM_LIMIT:-512M}" }
+        reservations: { memory: 128M }
+    logging: *logging
+
+  # Internal only: no published port, not routed by nginx. Use deploy/scripts/admin.sh.
+  admin:
+    image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
+    command: ["node", "--enable-source-maps", "dist/admin/main.js"]
+    environment:
+      <<: *api-env
+      PORT: "3001"
+      ADMIN_TOKEN_FILE: /run/secrets/admin_token
+    secrets: [app_db_password, api_key_pepper, swagger_password, admin_token]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/live >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+    volumes:
+      - ${MAP_DATA_DIR:-/srv/map-data}:/map-data:ro
+    networks: [internal]
+    deploy:
+      update_config: { order: start-first, failure_action: rollback }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+
+  redis:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "${REDIS_MAXMEMORY:-768mb}", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "1", memory: "${REDIS_MEM_LIMIT:-1G}" }
+    logging: *logging
+
+  app-db:
+    image: ${REGISTRY:-jalat}/map-app-db:${PLATFORM_TAG:-latest}
+    environment:
+      POSTGRES_DB: jalat_map
+      POSTGRES_USER: jalat_map
+      POSTGRES_PASSWORD_FILE: /run/secrets/app_db_password
+    secrets: [app_db_password]
+    volumes:
+      - app-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jalat_map -d jalat_map"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    stop_grace_period: 1m
+    networks: [internal]
+    deploy:
+      update_config: { order: stop-first }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "2", memory: "${APP_DB_MEM_LIMIT:-1G}" }
+        reservations: { memory: 128M }
+    logging: *logging
+
+  # ---------------------------------------------------------------- monitoring
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-8GB}
+      - --web.enable-lifecycle   # POST /-/reload after editing the rules
+    volumes:
+      - ${JALAT_MAP_HOME:-/opt/jalat-map}/deploy/monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    networks: [internal, monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "1", memory: "${PROMETHEUS_MEM_LIMIT:-1G}" }
+    logging: *logging
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    # Alertmanager can't read environment variables: render the chat id and API URL first.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sed -e "s#__TELEGRAM_CHAT_ID__#$${ALERT_TELEGRAM_CHAT_ID}#" -e "s#__TELEGRAM_API_URL__#$${ALERT_TELEGRAM_API_URL}#" \
+          /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    environment:
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:?set ALERT_TELEGRAM_CHAT_ID}
+      ALERT_TELEGRAM_API_URL: ${ALERT_TELEGRAM_API_URL:-https://api.telegram.org}
+    secrets: [alert_telegram_bot_token]
+    volumes:
+      - ${JALAT_MAP_HOME:-/opt/jalat-map}/deploy/monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    networks: [monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-true}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    secrets: [grafana_admin_password]
+    volumes:
+      - ${JALAT_MAP_HOME:-/opt/jalat-map}/deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${JALAT_MAP_HOME:-/opt/jalat-map}/deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "1", memory: 512M }   # Grafana 13 idles at ~235 MB
+    logging: *logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      # The host's root filesystem, rslave so filesystems mounted later are seen (any systemd
+      # host has / shared). Docker Desktop's VM doesn't: local staging mounts another directory
+      # with rprivate instead (docs/operations/production.md, "Local staging").
+      - { type: bind, source: "${NODE_EXPORTER_ROOTFS:-/}", target: /host, read_only: true, bind: { propagation: "${NODE_EXPORTER_ROOT_PROPAGATION:-rslave}" } }
+      - ${METRICS_TEXTFILE_DIR:-/var/lib/node_exporter/textfile}:/textfile:ro
+    networks: [monitoring]
+    deploy:
+      mode: global
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+    logging: *logging
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.swarm.service.name
+      - --disable_metrics=disk,diskIO,tcp,udp,percpu,sched,process,hugetlb,referenced_memory,cpu_topology,resctrl
+    volumes:
+      - /:/rootfs:ro
+      # cAdvisor ≥ 0.53 reads Docker's containers through containerd: both sockets.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks: [monitoring]
+    deploy:
+      mode: global
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.4
+    command: ["--nginx.scrape-uri=http://nginx:8080/nginx_status"]
+    networks: [monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.1", memory: 32M }
+    logging: *logging
+
+  pg-exporter-app:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_URI: app-db:5432/jalat_map?sslmode=disable
+      DATA_SOURCE_USER: jalat_map
+      DATA_SOURCE_PASS_FILE: /run/secrets/app_db_password
+    secrets: [app_db_password]
+    networks: [internal, monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.2", memory: 64M }
+    logging: *logging
+
+  pg-exporter-nominatim:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_URI: nominatim:5432/nominatim?sslmode=disable
+      DATA_SOURCE_USER: www-data
+      DATA_SOURCE_PASS_FILE: /run/secrets/nominatim_password
+    secrets: [nominatim_password]
+    networks: [internal, monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.2", memory: 64M }
+    logging: *logging
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.99.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks: [internal, monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.1", memory: 32M }
+    logging: *logging
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ${JALAT_MAP_HOME:-/opt/jalat-map}/deploy/monitoring/blackbox:/etc/blackbox:ro
+    networks: [internal, monitoring]
+    deploy:
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.1", memory: 32M }
+    logging: *logging
+
+networks:
+  # Attachable, so host jobs (pipeline, geocoding update, admin CLI) can join with `docker run`.
+  internal:
+    driver: overlay
+    attachable: true
+  monitoring:
+    driver: overlay
+    attachable: true
+
+volumes:
+  tile-cache:
+  app-db:
+  nominatim-db:
+    # Named explicitly so a blue/green reimport can switch volumes (docs/operations/geocoding.md).
+    name: ${NOMINATIM_DB_VOLUME:-jalat-map_nominatim-db}
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+  letsencrypt:
+  acme:
+  certs:
+
+secrets:
+  app_db_password:        { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/app_db_password", name: "jalat-map_app_db_password_v${SECRETS_VERSION:-1}" }
+  nominatim_password:     { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/nominatim_password", name: "jalat-map_nominatim_password_v${SECRETS_VERSION:-1}" }
+  api_key_pepper:         { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/api_key_pepper", name: "jalat-map_api_key_pepper_v${SECRETS_VERSION:-1}" }
+  admin_token:            { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/admin_token", name: "jalat-map_admin_token_v${SECRETS_VERSION:-1}" }
+  swagger_password:       { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/swagger_password", name: "jalat-map_swagger_password_v${SECRETS_VERSION:-1}" }
+  grafana_admin_password: { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/grafana_admin_password", name: "jalat-map_grafana_admin_password_v${SECRETS_VERSION:-1}" }
+  alert_telegram_bot_token: { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/alert_telegram_bot_token", name: "jalat-map_alert_telegram_bot_token_v${SECRETS_VERSION:-1}" }

@@ -1,0 +1,13 @@
+{
+  "name": "@jalat/map-styles",
+  "private": true,
+  "type": "module",
+  "description": "Builds the Jalat map styles (OpenMapTiles schema, km/en/bilingual labels)",
+  "scripts": {
+    "build": "node build-styles.mjs dist",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "27.1.0"
+  }
+}

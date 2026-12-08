@@ -1,0 +1,65 @@
+{
+  "region": "cambodia",
+  "regionName": "Cambodia",
+  "datasetVersion": "2026-12-07-5",
+  "previousVersion": "2026-12-07",
+  "publishedAt": "2026-12-08T12:37:46Z",
+  "osmTimestamp": "2026-12-07T21:21:35Z",
+  "bounds": [
+    101.85222,
+    8.85809,
+    107.63973,
+    14.71875
+  ],
+  "center": {
+    "lon": 104.74598,
+    "lat": 11.78842,
+    "zoom": 6
+  },
+  "minZoom": 0,
+  "maxZoom": 14,
+  "tiles": {
+    "tileJsonUrl": "http://localhost:8080/tiles/cambodia",
+    "urlTemplate": "http://localhost:8080/tiles/cambodia/{z}/{x}/{y}",
+    "stylesUrl": "http://localhost:8080/styles/index.json",
+    "languages": [
+      "km",
+      "en"
+    ],
+    "vectorLayers": [
+      "aerodrome_label",
+      "aeroway",
+      "boundary",
+      "building",
+      "housenumber",
+      "landcover",
+      "landuse",
+      "mountain_peak",
+      "park",
+      "place",
+      "poi",
+      "transportation",
+      "transportation_name",
+      "water",
+      "water_name",
+      "waterway"
+    ],
+    "tileCount": 73630
+  },
+  "routing": {
+    "engine": "valhalla 3.9.3",
+    "profiles": [
+      "car",
+      "motorcycle"
+    ]
+  },
+  "geocoding": {
+    "nameIndexBuiltAt": "2026-12-08T11:27:47.985Z",
+    "nominatimDataUpdated": "2026-12-07T21:21:35.000Z",
+    "indexedPlaces": 38157
+  },
+  "attribution": [
+    "© OpenStreetMap contributors (ODbL)",
+    "Administrative boundaries: OCHA COD-AB Cambodia (CC BY-IGO 3.0)"
+  ]
+}

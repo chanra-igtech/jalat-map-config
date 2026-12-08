@@ -1,0 +1,164 @@
+# Alerts for the Jalat map platform. Unit-tested with `promtool test rules alerts.test.yml`
+# (deploy/monitoring/test.sh). Severities: critical = users are affected now or soon (page);
+# warning = needs attention within a working day.
+groups:
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus can't scrape it for 3 minutes. Check `docker service ps jalat-map_{{ $labels.job }}`."
+
+      - alert: EndpointProbeFailed
+        expr: probe_success{probe="health"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "Health check {{ $labels.instance }} is failing"
+          description: "The edge health endpoint has failed for 3 minutes (tiles, routing, API readiness or web app)."
+
+      # Swarm replaces a crashed container with a new one, so restart counts stay at 0. Instead,
+      # count containers of a service that existed in the last 30 minutes but are gone now.
+      # A rolling update of the 2 gateway replicas replaces 2; 3 or more means a crash loop.
+      - alert: ContainerCrashLooping
+        expr: |
+          count by (container_label_com_docker_swarm_service_name) (
+            max_over_time(container_start_time_seconds{container_label_com_docker_swarm_service_name!=""}[30m])
+          )
+          - count by (container_label_com_docker_swarm_service_name) (
+            container_start_time_seconds{container_label_com_docker_swarm_service_name!=""}
+          ) >= 3
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.container_label_com_docker_swarm_service_name }} replaced {{ $value }} containers in 30 minutes"
+          description: "The service keeps failing. `docker service ps --no-trunc {{ $labels.container_label_com_docker_swarm_service_name }}` shows why."
+
+  - name: data-freshness
+    rules:
+      - alert: MapDatasetTooOld
+        expr: time() - max by (region) (map_dataset_osm_timestamp_seconds) > 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "The {{ $labels.region }} map data is {{ $value | humanizeDuration }} old"
+          description: "The weekly pipeline run hasn't published a new dataset for over 14 days. See the pipeline log and docs/operations/dataset-versioning.md."
+
+      - alert: MapDatasetMissing
+        expr: absent(map_dataset_osm_timestamp_seconds)
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "No gateway reports an active map dataset"
+          description: "The gateway can't read /map-data/<region>/active/manifest.json, or no gateway is running."
+
+      - alert: GeocoderReplicationLag
+        expr: time() - max(geocoder_data_timestamp_seconds) > 48 * 3600
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "Nominatim data is {{ $value | humanizeDuration }} behind"
+          description: "The daily geocoding update (geocoding-update.sh) hasn't applied OSM diffs for over 48 hours."
+
+  - name: scheduled-jobs
+    rules:
+      # Written by the host scripts into node-exporter's textfile directory (lib-metrics.sh).
+      - alert: ScheduledJobFailed
+        expr: jalat_map_job_last_run_success == 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Scheduled job {{ $labels.task }} ({{ $labels.region }}) failed"
+          description: "Its last run failed. See /var/log/jalat-map/ on the host."
+
+      - alert: ScheduledJobOverdue
+        expr: time() - jalat_map_job_last_success_timestamp_seconds > jalat_map_job_max_age_seconds
+        labels: { severity: warning }
+        annotations:
+          # A job that never succeeded has last success 0: its age is the whole epoch (> 1e9 s).
+          summary: "Scheduled job {{ $labels.task }} ({{ $labels.region }}) {{ if gt $value 1e9 }}has never succeeded{{ else }}hasn't succeeded for {{ $value | humanizeDuration }}{{ end }}"
+          description: "Check the host crontab and /var/log/jalat-map/."
+
+  - name: api
+    rules:
+      - alert: GatewayHighErrorRate
+        expr: |
+          sum(rate(http_request_duration_seconds_count{job="gateway", route=~"/api/v1/.*", status=~"5.."}[5m]))
+          / sum(rate(http_request_duration_seconds_count{job="gateway", route=~"/api/v1/.*"}[5m])) > 0.01
+          and sum(rate(http_request_duration_seconds_count{job="gateway", route=~"/api/v1/.*"}[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail with 5xx"
+          description: "Over 1% for 5 minutes. upstream_request_duration_seconds{outcome!=\"ok\"} shows which engine."
+
+      - alert: GeocodingLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="gateway", route=~"/api/v1/geocoding/.*", status!~"4.."}[5m]))) > 0.3
+          and sum(rate(http_request_duration_seconds_count{job="gateway", route=~"/api/v1/geocoding/.*"}[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Geocoding p95 is {{ $value | humanizeDuration }} (limit 300 ms)"
+
+      - alert: RoutingLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="gateway", route=~"/api/v1/routing/(route|matrix)", status!~"4.."}[5m]))) > 1
+          and sum(rate(http_request_duration_seconds_count{job="gateway", route=~"/api/v1/routing/(route|matrix)"}[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Routing p95 is {{ $value | humanizeDuration }} (limit 1 s)"
+
+      - alert: UpstreamCircuitOpen
+        expr: sum by (upstream) (increase(upstream_request_duration_seconds_count{outcome="open"}[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "The gateway's circuit to {{ $labels.upstream }} opened"
+          description: "Calls failed 5 times in a row; requests get 503 for 10 s at a time."
+
+  - name: host
+    rules:
+      - alert: DiskSpaceLow
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|zfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs|zfs"} > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full"
+          description: "Over 80%. Map datasets, Nominatim and the tile cache live here. See docs/operations/production.md (disk)."
+
+      - alert: DiskSpaceCritical
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|zfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs|zfs"} > 0.92
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full"
+          description: "A pipeline build or Nominatim update can fail on a full disk."
+
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of memory is available"
+
+  - name: tls
+    rules:
+      - alert: CertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The edge certificate expires in {{ $value | humanizeDuration }}"
+          description: "certbot renews 30 days before expiry, so this means renewal is failing. Check `docker service logs jalat-map_certbot`."
+
+      - alert: CertificateProbeFailed
+        expr: probe_success{probe="tls"} == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The HTTPS probe of the edge fails"
+          description: "nginx isn't serving HTTPS (TLS_MODE=on) or the certificate is invalid."

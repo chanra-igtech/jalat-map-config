@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Entrypoint of the map-pipeline image (osm-data-import + openmaptiles-generator).
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+usage() {
+  cat >&2 <<'EOF'
+usage: map-pipeline <command> <region> [args]
+
+Dataset lifecycle
+  initial-import <region>                 first download + build + validate + publish
+  update <region> [--incremental] [--force]
+                                          download new data; publish a new version if it changed
+  regenerate <region>                     rebuild a new version from the current source PBF
+  rollback <region> [version]             point `active` at the previous (or named) version
+  prune <region>                          apply retention (KEEP_VERSIONS / KEEP_SOURCES)
+  status <region>                         list versions, active version, history
+
+Geocoding support (Phase 3; needs APP_DATABASE_URL / NOMINATIM_URL)
+  fetch-geocoding-data [--force]          download Nominatim's Wikipedia importance table
+  admin-import <region>                   load official admin boundaries + OSM Khmer names
+  geocode-index <region>                  rebuild the autocomplete / Khmer substring index
+  db-selftest                             test the admin / geocoding SQL (synthetic data, rolled back)
+  geocode-check <region> [--report FILE] [--keep-days N]
+                                          run the golden geocoding query set
+
+Routing (Phase 4; needs VALHALLA_URL / VROOM_URL)
+  routing-check <region> [--report FILE]  reference routes, matrix latency and a VROOM job
+                                          against the running routing services
+
+Individual steps
+  download <region> [--incremental] [--force]
+  verify <region> <pbf> [md5file]
+  build-tiles <region> <pbf> <datasets/VERSION.tmp>
+  validate <region> <dataset-dir>
+  publish <region> <datasets/VERSION.tmp>
+EOF
+  exit 2
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  initial-import|update|regenerate) exec "$SCRIPTS_DIR/update.sh" "${1:-}" "$cmd" "${@:2}" ;;
+  admin-import) exec "$SCRIPTS_DIR/admin-import.sh" "$@" ;;
+  geocode-index) exec "$SCRIPTS_DIR/geocode-index.sh" "$@" ;;
+  db-selftest)
+    : "${APP_DATABASE_URL:?APP_DATABASE_URL is not set}"
+    for f in admin-schema geocoding-schema selftest; do
+      PGOPTIONS='-c client_min_messages=warning' \
+        psql "$APP_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f "$PIPELINE_HOME/sql/$f.sql" || exit 1
+    done ;;
+  fetch-geocoding-data) exec "$SCRIPTS_DIR/fetch-geocoding-data.sh" "$@" ;;
+  geocode-check)
+    load_region "${1:-}"   # exports SAMPLE_POINTS for the reverse cases
+    exec python3 "$SCRIPTS_DIR/geocode_check.py" "$@" ;;
+  routing-check)
+    load_region "${1:-}"
+    REGIONS_DIR="$REGIONS_DIR" exec python3 "$SCRIPTS_DIR/routing_check.py" "$@" ;;
+  download|verify|build-tiles|validate|publish|rollback|prune)
+    exec "$SCRIPTS_DIR/$cmd.sh" "$@" ;;
+  status)
+    load_region "${1:-}"
+    active="$(active_version)"
+    printf 'region:  %s\nactive:  %s\nsource:  %s\n\nversions:\n' \
+      "$REGION" "${active:-none}" "$(readlink "$LATEST_PBF" 2>/dev/null || echo none)"
+    while read -r v; do
+      m="$DATASETS_DIR/$v/manifest.json"
+      printf '  %s %-14s osm=%s  %s MB  %s tiles\n' \
+        "$([[ "$v" == "$active" ]] && echo '*' || echo ' ')" "$v" \
+        "$(jq -r '.osm_replication_timestamp' "$m")" \
+        "$(jq -r '(.tiles.bytes / 1048576 | floor)' "$m")" \
+        "$(jq -r '.tiles.tile_count' "$m")"
+    done < <(list_versions)
+    printf '\nrecent history:\n'
+    tail -n 10 "$HISTORY_LOG" 2>/dev/null | sed 's/^/  /' || true ;;
+  ""|-h|--help|help) usage ;;
+  *) log "unknown command: $cmd"; usage ;;
+esac

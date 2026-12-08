@@ -1,0 +1,8 @@
+# Never send geographic data or local deps to the Docker daemon.
+map-data/
+**/node_modules/
+**/dist/
+**/test-results/
+**/playwright-report/
+.git/
+deploy/.env

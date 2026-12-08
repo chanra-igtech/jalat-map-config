@@ -1,0 +1,20 @@
+# Edge for the map platform. Rendered by the nginx image's envsubst at container start.
+#   TLS_MODE=off  plain HTTP on 8080 (local development, or TLS terminated in front)
+#   TLS_MODE=on   8080 answers ACME challenges and health checks and redirects the rest to
+#                 HTTPS on 8443 (certificate from the certbot service; see 40-tls.sh)
+
+server {
+  listen 8080 default_server;
+  server_name ${SERVER_NAME};
+
+  # Let's Encrypt HTTP-01 challenges (the certbot service writes the files).
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/acme;
+    default_type text/plain;
+  }
+
+  include /etc/nginx/conf.d/health.inc;
+  include /etc/nginx/conf.d/http-tls-${TLS_MODE}.inc;
+}
+
+include /etc/nginx/conf.d/https-tls-${TLS_MODE}.inc;

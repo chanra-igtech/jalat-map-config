@@ -1,0 +1,151 @@
+{
+  "profile": "motorcycle",
+  "stops": [
+    {
+      "type": "start",
+      "id": null,
+      "lat": 11.5564,
+      "lon": 104.916,
+      "arrivalS": 0,
+      "distanceM": 0,
+      "serviceS": 0
+    },
+    {
+      "type": "pickup",
+      "id": "JLT-1003",
+      "lat": 11.5696,
+      "lon": 104.9211,
+      "arrivalS": 236,
+      "distanceM": 3063,
+      "serviceS": 60
+    },
+    {
+      "type": "pickup",
+      "id": "JLT-1002",
+      "lat": 11.5696,
+      "lon": 104.9211,
+      "arrivalS": 296,
+      "distanceM": 3063,
+      "serviceS": 60
+    },
+    {
+      "type": "pickup",
+      "id": "JLT-1001",
+      "lat": 11.5696,
+      "lon": 104.9211,
+      "arrivalS": 356,
+      "distanceM": 3063,
+      "serviceS": 60
+    },
+    {
+      "type": "delivery",
+      "id": "JLT-1001",
+      "lat": 11.55,
+      "lon": 104.9282,
+      "arrivalS": 706,
+      "distanceM": 5751,
+      "serviceS": 120
+    },
+    {
+      "type": "delivery",
+      "id": "JLT-1002",
+      "lat": 11.5449,
+      "lon": 104.8913,
+      "arrivalS": 1301,
+      "distanceM": 11662,
+      "serviceS": 120
+    },
+    {
+      "type": "delivery",
+      "id": "JLT-1003",
+      "lat": 11.5765,
+      "lon": 104.8997,
+      "arrivalS": 1905,
+      "distanceM": 16661,
+      "serviceS": 120
+    },
+    {
+      "type": "end",
+      "id": null,
+      "lat": 11.5765,
+      "lon": 104.8997,
+      "arrivalS": 2025,
+      "distanceM": 16661,
+      "serviceS": 0
+    }
+  ],
+  "unassigned": [],
+  "summary": {
+    "distanceM": 16661,
+    "durationS": 2026,
+    "drivingS": 1486,
+    "serviceS": 540
+  },
+  "route": {
+    "profile": "motorcycle",
+    "distanceM": 16661,
+    "durationS": 1486,
+    "etaFactor": 1,
+    "geometry": {
+      "format": "polyline6",
+      "value": "waj`UqvpbgEdKIdWStAtdBLtR^l\\AtDBhCvBtoC@fD@`BGnA]pB{AbEwB|CkVj\\iXz^cTnY_QxTkCRgBJ{]f@aHw@qI{IkXeYkTsP{HsBwW_SoEeDkBuA{C{…"
+    },
+    "waypoints": [
+      {
+        "role": "driver",
+        "lat": 11.5564,
+        "lon": 104.916
+      },
+      {
+        "role": "pickup",
+        "lat": 11.5696,
+        "lon": 104.9211,
+        "id": "JLT-1003"
+      },
+      {
+        "role": "stop",
+        "lat": 11.55,
+        "lon": 104.9282,
+        "id": "JLT-1001"
+      },
+      {
+        "role": "stop",
+        "lat": 11.5449,
+        "lon": 104.8913,
+        "id": "JLT-1002"
+      },
+      {
+        "role": "stop",
+        "lat": 11.5765,
+        "lon": 104.8997,
+        "id": "JLT-1003"
+      }
+    ],
+    "legs": [
+      {
+        "from": 0,
+        "to": 1,
+        "distanceM": 3063,
+        "durationS": 236
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "distanceM": 2688,
+        "durationS": 290
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "distanceM": 5911,
+        "durationS": 475
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "distanceM": 4998,
+        "durationS": 485
+      }
+    ]
+  }
+}

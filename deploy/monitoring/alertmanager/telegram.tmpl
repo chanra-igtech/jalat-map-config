@@ -1,0 +1,8 @@
+{{/* Short Telegram message (HTML): one line per alert, readable on a phone. */}}
+{{ define "jalat.telegram" -}}
+<b>{{ if eq .Status "firing" }}FIRING{{ else }}RESOLVED{{ end }}: {{ .CommonLabels.alertname }}</b> ({{ .CommonLabels.severity }}, {{ len .Alerts }})
+{{ range .Alerts -}}
+• {{ .Annotations.summary }}
+{{ end -}}
+{{ with (index .Alerts 0).Annotations.description }}{{ if eq $.Status "firing" }}<i>{{ . }}</i>{{ end }}{{ end }}
+{{- end }}

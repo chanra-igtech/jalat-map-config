@@ -1,0 +1,61 @@
+# http-level settings that depend on environment variables (rendered by envsubst).
+
+# Shared tile, font and sprite cache. It's purged on every dataset publish or rollback
+# (pipeline/bin/reload-map-services.sh), so entries can live long.
+proxy_cache_path /var/cache/nginx/tiles levels=1:2 keys_zone=tiles:50m
+                 max_size=${TILE_CACHE_MAX_SIZE} inactive=7d use_temp_path=off;
+
+# Per-client rate limits. One map view loads ~20–40 tiles plus glyphs.
+limit_req_zone $binary_remote_addr zone=tiles_per_ip:20m rate=${TILE_RATE_LIMIT};
+# API: the gateway enforces per-key limits; this per-IP limit only blunts floods and key guessing.
+# Keep the caller's X-Request-Id (the gateway validates it); otherwise use nginx's own id.
+map $http_x_request_id $api_request_id {
+  default $http_x_request_id;
+  ""      $request_id;
+}
+limit_req_zone $binary_remote_addr zone=api_per_ip:10m rate=${API_RATE_LIMIT};
+
+# Scheme of the public URL. Behind a proxy that terminates TLS (TLS_MODE=off on a shared server),
+# nginx itself sees http: the proxy's X-Forwarded-Proto says what the client used, so style and
+# TileJSON links come out https. It only shapes links in this client's own response.
+map $http_x_forwarded_proto $public_scheme {
+  default $scheme;
+  https   https;
+  http    http;
+}
+
+# Cache key prefix under /tiles/: tiles (/tiles/<source>/<z>/<x>/<y>) are the same for every
+# host, so they share one entry; TileJSON, sprite JSON and the like carry absolute links built
+# from the request, so they are cached per scheme and host.
+map $uri $tiles_cache_prefix {
+  ~^/tiles/[^/]+/[0-9]+/[0-9]+/[0-9]+$  "";
+  default                                $public_scheme://$http_host;
+}
+limit_req_status 429;
+
+# Docker's DNS. Upstream names are re-resolved every 10 s: a name resolved only at start goes
+# stale when the service is recreated, and if nginx starts before the service exists Docker's
+# DNS forwards the name to the outside world (seen in staging: `martin` → a public address).
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+upstream martin {
+  zone martin_upstream 64k;
+  server ${MARTIN_UPSTREAM} resolve;
+  keepalive 64;
+}
+
+
+# WebSocket upgrade for proxied apps (Grafana live updates).
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ""      close;
+}
+
+# TLS_MODE=on: who gets redirected from HTTP to HTTPS (everyone except private networks).
+geo $redirect_to_https {
+  default        1;
+  127.0.0.0/8    0;
+  10.0.0.0/8     0;
+  172.16.0.0/12  0;
+  192.168.0.0/16 0;
+}

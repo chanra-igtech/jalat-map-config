@@ -1,0 +1,31 @@
+name: CICD Workflow - Production
+
+# Every push to `master`: test, build, push to the production SWR, deploy to the production Swarm
+# node. The steps are in build-and-deploy.yml. Repository secrets (names as in the other Jalat services):
+#   PROD_REGISTRY, PROD_SWR_ORG_NAME, PROD_REGION, PROD_ACCESS_KEY_ID, PROD_SWR_LOGIN_KEY   SWR
+#   PROD_HOSTNAME, PROD_USERNAME, PROD_HUAWEI_PRIVATE_KEY                                    ssh to the map node
+# Protect the `production` GitHub environment (required reviewers) to approve each deploy.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    uses: ./.github/workflows/build-and-deploy.yml
+    with:
+      environment: production
+    secrets:
+      registry: ${{ secrets.PROD_REGISTRY }}
+      swr_org_name: ${{ secrets.PROD_SWR_ORG_NAME }}
+      region: ${{ secrets.PROD_REGION }}
+      access_key_id: ${{ secrets.PROD_ACCESS_KEY_ID }}
+      swr_login_key: ${{ secrets.PROD_SWR_LOGIN_KEY }}
+      hostname: ${{ secrets.PROD_HOSTNAME }}
+      username: ${{ secrets.PROD_USERNAME }}
+      private_key: ${{ secrets.PROD_HUAWEI_PRIVATE_KEY }}

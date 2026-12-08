@@ -1,0 +1,9 @@
+# Font files used by the map platform: <sha256> <file> <url>
+# Martin builds glyph PBFs from all of them. nginx serves the Khmer TTFs at /fonts/ for
+# the styles' `font-faces`. All Noto fonts: SIL Open Font License 1.1.
+# Pinned to notofonts/notofonts.github.io@265bd13935d6ceead9fd47043e435612dccb7efa
+478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823 NotoSans-Regular.ttf https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf
+1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913 NotoSans-Bold.ttf https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf
+467e3f89eeca4108bb8710a2b9e0cf2281ac56d5b0609211a83776d0505eecb5 NotoSans-Italic.ttf https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSans/hinted/ttf/NotoSans-Italic.ttf
+e66675f2082788f0511a714bef5a1748928294b38c8e286a96ea73a864b5e605 NotoSansKhmer-Regular.ttf https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSansKhmer/hinted/ttf/NotoSansKhmer-Regular.ttf
+17e5bb518c0ea3d998d42bf920d0771a79dc6f3c12c5d9f3c122c7e6c8ce3076 NotoSansKhmer-Bold.ttf https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSansKhmer/hinted/ttf/NotoSansKhmer-Bold.ttf

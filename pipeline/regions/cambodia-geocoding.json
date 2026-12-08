@@ -1,0 +1,792 @@
+{
+ "description": "Golden geocoding queries for Cambodia. 'in' = the result point must lie in this COD-AB unit (pcode). 'near' = [lon, lat] within 'within_m' metres. Reverse cases are generated from SAMPLE_POINTS in cambodia.env. Groups in informational_groups are reported but don't count toward the thresholds (spelling variants are the baseline for the gateway's alias table).",
+ "thresholds": {
+  "top1": 0.8,
+  "top5": 0.9,
+  "reverse": 1.0
+ },
+ "cases": [
+  {
+   "kind": "search",
+   "q": "Phnom Penh",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.012",
+   "id": "place-en-01"
+  },
+  {
+   "kind": "search",
+   "q": "Siem Reap",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.017",
+   "id": "place-en-02"
+  },
+  {
+   "kind": "search",
+   "q": "Battambang",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.002",
+   "id": "place-en-03"
+  },
+  {
+   "kind": "search",
+   "q": "Sihanoukville",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.018",
+   "id": "place-en-04"
+  },
+  {
+   "kind": "search",
+   "q": "Kampot",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.007",
+   "id": "place-en-05"
+  },
+  {
+   "kind": "search",
+   "q": "Kep",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.023",
+   "id": "place-en-06"
+  },
+  {
+   "kind": "search",
+   "q": "Kratie",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.010",
+   "id": "place-en-07"
+  },
+  {
+   "kind": "search",
+   "q": "Banlung",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.016",
+   "id": "place-en-08"
+  },
+  {
+   "kind": "search",
+   "q": "Sen Monorom",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.011",
+   "id": "place-en-09"
+  },
+  {
+   "kind": "search",
+   "q": "Stung Treng",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.019",
+   "id": "place-en-10"
+  },
+  {
+   "kind": "search",
+   "q": "Takeo",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.021",
+   "id": "place-en-11"
+  },
+  {
+   "kind": "search",
+   "q": "Pursat",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.015",
+   "id": "place-en-12"
+  },
+  {
+   "kind": "search",
+   "q": "Poipet",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.001",
+   "id": "place-en-13"
+  },
+  {
+   "kind": "search",
+   "q": "Koh Kong",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.009",
+   "id": "place-en-14"
+  },
+  {
+   "kind": "search",
+   "q": "Kampong Cham",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.003",
+   "id": "place-en-15"
+  },
+  {
+   "kind": "search",
+   "q": "Prey Veng",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.014",
+   "id": "place-en-16"
+  },
+  {
+   "kind": "search",
+   "q": "Svay Rieng",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.020",
+   "id": "place-en-17"
+  },
+  {
+   "kind": "search",
+   "q": "Pailin",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.024",
+   "id": "place-en-18"
+  },
+  {
+   "kind": "search",
+   "q": "Kampong Thom",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.006",
+   "id": "place-en-19"
+  },
+  {
+   "kind": "search",
+   "q": "Kampong Chhnang",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.004",
+   "id": "place-en-20"
+  },
+  {
+   "kind": "search",
+   "q": "Suong",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.025",
+   "id": "place-en-21"
+  },
+  {
+   "kind": "search",
+   "q": "Samraong",
+   "lang": "en",
+   "group": "place-en",
+   "in": "KHM.022",
+   "id": "place-en-22"
+  },
+  {
+   "kind": "search",
+   "q": "ភ្នំពេញ",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.012",
+   "id": "place-km-23"
+  },
+  {
+   "kind": "search",
+   "q": "សៀមរាប",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.017",
+   "id": "place-km-24"
+  },
+  {
+   "kind": "search",
+   "q": "បាត់ដំបង",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.002",
+   "id": "place-km-25"
+  },
+  {
+   "kind": "search",
+   "q": "កំពត",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.007",
+   "id": "place-km-26"
+  },
+  {
+   "kind": "search",
+   "q": "កែប",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.023",
+   "id": "place-km-27"
+  },
+  {
+   "kind": "search",
+   "q": "ព្រះសីហនុ",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.018",
+   "id": "place-km-28"
+  },
+  {
+   "kind": "search",
+   "q": "កំពង់ចាម",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.003",
+   "id": "place-km-29"
+  },
+  {
+   "kind": "search",
+   "q": "ក្រចេះ",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.010",
+   "id": "place-km-30"
+  },
+  {
+   "kind": "search",
+   "q": "រតនគិរី",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.016",
+   "id": "place-km-31"
+  },
+  {
+   "kind": "search",
+   "q": "មណ្ឌលគិរី",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.011",
+   "id": "place-km-32"
+  },
+  {
+   "kind": "search",
+   "q": "តាកែវ",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.021",
+   "id": "place-km-33"
+  },
+  {
+   "kind": "search",
+   "q": "ស្វាយរៀង",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.020",
+   "id": "place-km-34"
+  },
+  {
+   "kind": "search",
+   "q": "កំពង់ស្ពឺ",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.005",
+   "id": "place-km-35"
+  },
+  {
+   "kind": "search",
+   "q": "ប៉ោយប៉ែត",
+   "lang": "km",
+   "group": "place-km",
+   "in": "KHM.001",
+   "id": "place-km-36"
+  },
+  {
+   "kind": "search",
+   "q": "Daun Penh",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.002",
+   "id": "admin-37"
+  },
+  {
+   "kind": "search",
+   "q": "Khan Sen Sok",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.008",
+   "id": "admin-38"
+  },
+  {
+   "kind": "search",
+   "q": "Chbar Ampov",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.012",
+   "id": "admin-39"
+  },
+  {
+   "kind": "search",
+   "q": "Boeng Keng Kang",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.013",
+   "id": "admin-40"
+  },
+  {
+   "kind": "search",
+   "q": "Toul Kork",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.004",
+   "id": "admin-41"
+  },
+  {
+   "kind": "search",
+   "q": "Chroy Changvar",
+   "lang": "en",
+   "group": "admin",
+   "in": "KHM.012.010",
+   "id": "admin-42"
+  },
+  {
+   "kind": "search",
+   "q": "ខណ្ឌដូនពេញ",
+   "lang": "km",
+   "group": "admin",
+   "in": "KHM.012.002",
+   "id": "admin-43"
+  },
+  {
+   "kind": "search",
+   "q": "ខណ្ឌចំការមន",
+   "lang": "km",
+   "group": "admin",
+   "in": "KHM.012.001",
+   "id": "admin-44"
+  },
+  {
+   "kind": "search",
+   "q": "សង្កាត់ផ្សារថ្មីទី២",
+   "lang": "km",
+   "group": "admin",
+   "in": "KHM.012.002",
+   "id": "admin-45"
+  },
+  {
+   "kind": "search",
+   "q": "Central Market",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9211,
+    11.5697
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-46"
+  },
+  {
+   "kind": "search",
+   "q": "ផ្សារធំថ្មី",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.9211,
+    11.5697
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-47"
+  },
+  {
+   "kind": "search",
+   "q": "Independence Monument",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9282,
+    11.5563
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-48"
+  },
+  {
+   "kind": "search",
+   "q": "វិមានឯករាជ្យ",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.9282,
+    11.5563
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-49"
+  },
+  {
+   "kind": "search",
+   "q": "Royal Palace Phnom Penh",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.931,
+    11.5638
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-50"
+  },
+  {
+   "kind": "search",
+   "q": "ព្រះបរមរាជវាំង",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.931,
+    11.5638
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-51"
+  },
+  {
+   "kind": "search",
+   "q": "Wat Phnom",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.923,
+    11.5762
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-52"
+  },
+  {
+   "kind": "search",
+   "q": "វត្តភ្នំ",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.923,
+    11.5762
+   ],
+   "within_m": 1000,
+   "in": "KHM.012",
+   "id": "poi-53"
+  },
+  {
+   "kind": "search",
+   "q": "Russian Market",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9177,
+    11.5429
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-54"
+  },
+  {
+   "kind": "search",
+   "q": "ផ្សារទួលទំពូង",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.9177,
+    11.5429
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-55"
+  },
+  {
+   "kind": "search",
+   "q": "Tuol Sleng Genocide Museum",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9178,
+    11.5494
+   ],
+   "within_m": 800,
+   "in": "KHM.012",
+   "id": "poi-56"
+  },
+  {
+   "kind": "search",
+   "q": "Olympic Stadium",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9112,
+    11.5585
+   ],
+   "within_m": 1000,
+   "in": "KHM.012",
+   "id": "poi-57"
+  },
+  {
+   "kind": "search",
+   "q": "Royal University of Phnom Penh",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.8906,
+    11.5687
+   ],
+   "within_m": 1500,
+   "in": "KHM.012",
+   "id": "poi-58"
+  },
+  {
+   "kind": "search",
+   "q": "Koh Pich",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.9395,
+    11.5427
+   ],
+   "within_m": 1500,
+   "in": "KHM.012",
+   "id": "poi-59"
+  },
+  {
+   "kind": "search",
+   "q": "Angkor Wat",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    103.867,
+    13.4125
+   ],
+   "within_m": 1500,
+   "in": "KHM.017",
+   "id": "poi-60"
+  },
+  {
+   "kind": "search",
+   "q": "អង្គរវត្ត",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    103.867,
+    13.4125
+   ],
+   "within_m": 1500,
+   "in": "KHM.017",
+   "id": "poi-61"
+  },
+  {
+   "kind": "search",
+   "q": "Bayon",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    103.859,
+    13.4412
+   ],
+   "within_m": 1500,
+   "in": "KHM.017",
+   "id": "poi-62"
+  },
+  {
+   "kind": "search",
+   "q": "Pub Street Siem Reap",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    103.8551,
+    13.3547
+   ],
+   "within_m": 1000,
+   "in": "KHM.017",
+   "id": "poi-63"
+  },
+  {
+   "kind": "search",
+   "q": "Preah Vihear Temple",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.68,
+    14.3906
+   ],
+   "within_m": 2000,
+   "in": "KHM.013",
+   "id": "poi-64"
+  },
+  {
+   "kind": "search",
+   "q": "ប្រាសាទព្រះវិហារ",
+   "lang": "km",
+   "group": "poi",
+   "near": [
+    104.68,
+    14.3906
+   ],
+   "within_m": 2000,
+   "in": "KHM.013",
+   "id": "poi-65"
+  },
+  {
+   "kind": "search",
+   "q": "Kep Crab Market",
+   "lang": "en",
+   "group": "poi",
+   "near": [
+    104.318,
+    10.4895
+   ],
+   "within_m": 2000,
+   "in": "KHM.023",
+   "id": "poi-66"
+  },
+  {
+   "kind": "search",
+   "q": "Norodom Boulevard",
+   "lang": "en",
+   "group": "street",
+   "in": "KHM.012",
+   "id": "street-67"
+  },
+  {
+   "kind": "search",
+   "q": "Monivong Boulevard",
+   "lang": "en",
+   "group": "street",
+   "in": "KHM.012",
+   "id": "street-68"
+  },
+  {
+   "kind": "search",
+   "q": "Russian Federation Boulevard",
+   "lang": "en",
+   "group": "street",
+   "in": "KHM.012",
+   "id": "street-69"
+  },
+  {
+   "kind": "search",
+   "q": "Street 51 Phnom Penh",
+   "lang": "en",
+   "group": "street",
+   "in": "KHM.012",
+   "id": "street-70"
+  },
+  {
+   "kind": "search",
+   "q": "មហាវិថីព្រះនរោត្តម",
+   "lang": "km",
+   "group": "street",
+   "in": "KHM.012",
+   "id": "street-71"
+  },
+  {
+   "kind": "search",
+   "q": "Psar Thmei",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.012",
+   "near": [
+    104.9211,
+    11.5697
+   ],
+   "within_m": 800,
+   "id": "variant-72"
+  },
+  {
+   "kind": "search",
+   "q": "Phsar Thmey",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.012",
+   "near": [
+    104.9211,
+    11.5697
+   ],
+   "within_m": 800,
+   "id": "variant-73"
+  },
+  {
+   "kind": "search",
+   "q": "Siemreap",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.017",
+   "id": "variant-74"
+  },
+  {
+   "kind": "search",
+   "q": "Kompong Cham",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.003",
+   "id": "variant-75"
+  },
+  {
+   "kind": "search",
+   "q": "Battambong",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.002",
+   "id": "variant-76"
+  },
+  {
+   "kind": "search",
+   "q": "Kampong Som",
+   "lang": "en",
+   "group": "variant",
+   "in": "KHM.018",
+   "id": "variant-77"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "Siem Re",
+   "lang": "en",
+   "group": "autocomplete",
+   "in": "KHM.017",
+   "id": "autocomplete-78"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "Battamb",
+   "lang": "en",
+   "group": "autocomplete",
+   "in": "KHM.002",
+   "id": "autocomplete-79"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "Independence Mon",
+   "lang": "en",
+   "group": "autocomplete",
+   "in": "KHM.012",
+   "id": "autocomplete-80"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "Central Mark",
+   "lang": "en",
+   "group": "autocomplete",
+   "in": "KHM.012",
+   "id": "autocomplete-81"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "សៀមរា",
+   "lang": "km",
+   "group": "autocomplete",
+   "in": "KHM.017",
+   "id": "autocomplete-82"
+  },
+  {
+   "kind": "autocomplete",
+   "q": "ភ្នំពេ",
+   "lang": "km",
+   "group": "autocomplete",
+   "in": "KHM.012",
+   "id": "autocomplete-83"
+  }
+ ],
+ "informational_groups": [
+  "variant"
+ ]
+}

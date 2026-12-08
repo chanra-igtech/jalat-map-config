@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stand-in for `java -jar planetiler.jar ...` in tests. It writes a synthetic MBTiles
+# file to the --output path. FAKE_PLANETILER_ARGS is passed through to make_mbtiles.py.
+set -euo pipefail
+out=""
+for arg in "$@"; do
+  case "$arg" in --output=*) out="${arg#--output=}" ;; esac
+done
+[[ -n "$out" ]] || { echo "fake-java: no --output" >&2; exit 1; }
+[[ "${FAKE_PLANETILER_FAIL:-0}" == 1 ]] && { echo "fake-java: simulated failure" >&2; exit 1; }
+# shellcheck disable=SC2086
+python3 "$(dirname "$(readlink -f "$0")")/make_mbtiles.py" "$out" ${FAKE_PLANETILER_ARGS:-}
