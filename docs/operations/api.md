@@ -78,7 +78,16 @@ Keys look like `jmk_` followed by 32 characters. Only an HMAC-SHA256 of the key,
 
 ### Admin service
 
-Every admin call needs `Authorization: Bearer $ADMIN_TOKEN` (from `deploy/.env`). Swagger for the admin service is at `http://127.0.0.1:3101/admin/docs`.
+Every admin call needs `Authorization: Bearer $ADMIN_TOKEN` (from `deploy/.env`; on a server, the secret `admin_token`). Swagger for the admin service is at `http://127.0.0.1:3101/admin/docs` locally; on a server it stays internal.
+
+**Admin web UI (jalat-map-web-admin).** The easiest way: open `https://<SERVER_NAME>/admin/` (locally http://localhost:8080/admin/) and sign in with the admin token. It has screens for API keys, common places (sync status, "Sync now", map preview), datasets and pipeline history, and the health of every service.
+
+- **How it connects.** The edge proxies `/admin/` to the `web-admin` service and `/admin/v1/` to the admin service. Both are limited to `OPS_ALLOW`: set it to the office/VPN network in `stack.env`. With `all`, the admin token is the only protection.
+- **The token in the browser.** It is kept for the tab only (sessionStorage). Anyone with it is an admin.
+- **Rate limit.** `/admin/v1/` is limited to 10 requests/s per address (zone `admin_per_ip`).
+- **Changing the token.** Write a new value to `/etc/jalat-map/secrets/admin_token`, bump `SECRETS_VERSION` and run `deploy.sh`. Everyone signs in again.
+
+From a shell on the server, `deploy/scripts/admin.sh` makes the same calls (examples below use curl against the local stack).
 
 ```bash
 set -a; . deploy/.env; set +a

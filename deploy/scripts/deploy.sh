@@ -8,6 +8,7 @@
 #   platform  map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline
 #   api       map-api (gateway, admin)
 #   web       map-web
+#   web-admin map-web-admin (optional: while its image doesn't exist yet, it runs with 0 replicas)
 #
 # The versions in use are kept in VERSIONS_ENV, so a deploy of one component keeps the others where
 # they are. A version is recorded only after Swarm has rolled it out; each deploy is appended to
@@ -18,14 +19,16 @@
 #   VERSIONS_ENV  versions file (default versions.env next to STACK_ENV)
 #   STACK_NAME    (default jalat-map)
 #   DEPLOY_LOCK_WAIT  seconds to wait for another deploy to finish (default 900)
-#   DEPLOY_IMAGE_TAG  deprecated: the same as --set for all three components
+#   DEPLOY_IMAGE_TAG  deprecated: the same as --set for every component
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STACK_ENV="${STACK_ENV:-/etc/jalat-map/stack.env}"
 VERSIONS_ENV="${VERSIONS_ENV:-$(dirname "$STACK_ENV")/versions.env}"
 VERSIONS_LOG="${VERSIONS_ENV%.env}.log"
 STACK_NAME="${STACK_NAME:-jalat-map}"
-COMPONENTS="platform api web"
+COMPONENTS="platform api web web-admin"
+# Deployed only once their image exists (a new repository before its first CI run).
+OPTIONAL_COMPONENTS="web-admin"
 
 log() { printf '%s [deploy] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
@@ -37,6 +40,7 @@ tag_var() {
     platform) echo PLATFORM_TAG ;;
     api) echo API_TAG ;;
     web) echo WEB_TAG ;;
+    web-admin) echo WEB_ADMIN_TAG ;;
     *) return 1 ;;
   esac
 }
@@ -45,12 +49,14 @@ component_images() {
     platform) echo map-edge map-tiles map-routing map-optimization map-app-db map-pipeline ;;
     api) echo map-api ;;
     web) echo map-web ;;
+    web-admin) echo map-web-admin ;;
   esac
 }
 component_of_image() {
   case "$1" in
     map-api) echo api ;;
     map-web) echo web ;;
+    map-web-admin) echo web-admin ;;
     map-*) echo platform ;;
     *) return 1 ;;
   esac
@@ -156,7 +162,13 @@ image_available() { docker image inspect "$1" >/dev/null 2>&1 || docker manifest
 for c in $COMPONENTS; do
   v="$(tag_var "$c")"
   for img in $(component_images "$c"); do
-    image_available "$REGISTRY/$img:${!v}" || die "image $REGISTRY/$img:${!v} not found (pushed? docker login ${REGISTRY%%/*}?)"
+    image_available "$REGISTRY/$img:${!v}" && continue
+    if [[ " $OPTIONAL_COMPONENTS " == *" $c "* && " ${SETS[*]+${SETS[*]}} " != *" $c="* ]]; then
+      log "WARNING: image $REGISTRY/$img:${!v} not found: $c runs with 0 replicas until its CI deploys it"
+      export "$(echo "${c//-/_}" | tr '[:lower:]' '[:upper:]')_REPLICAS=0"
+      continue
+    fi
+    die "image $REGISTRY/$img:${!v} not found (pushed? docker login ${REGISTRY%%/*}?)"
   done
 done
 # The pipeline runs from host cron, not as a service: have its image here before deploying.

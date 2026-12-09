@@ -2,7 +2,7 @@
 
 Self-hosted map platform for Jalat last-mile delivery. It provides vector tiles, Khmer and English geocoding, car and motorcycle routing, and multi-stop optimisation for the whole of Cambodia, all built from OpenStreetMap. Other countries can be added later through region configs.
 
-The platform is three repositories, cloned side by side:
+The platform is four repositories, cloned side by side:
 
 ```
 Jalat-Map-Service/
@@ -11,16 +11,17 @@ Jalat-Map-Service/
                                                                        git@github.com:chanra-igtech/jalat-map-config.git
   jalat-map-api/      API gateway and admin service (map-api image)    git@github.com:chanra-igtech/jalat-map-api.git
   jalat-map-web/      web app (map-web image)                          git@github.com:chanra-igtech/jalat-map-web.git
+  jalat-map-web-admin/ admin web UI (map-web-admin image)              git@github.com:chanra-igtech/jalat-map-web-admin.git
 ```
 
-The local stack (`deploy/docker-compose.yml`) builds the API and web images from `../jalat-map-api` and `../jalat-map-web`. Set `API_SRC` or `WEB_SRC` in `deploy/.env` to use other paths.
+The local stack (`deploy/docker-compose.yml`) builds the API, web and admin web images from `../jalat-map-api`, `../jalat-map-web` and `../jalat-map-web-admin`. Set `API_SRC`, `WEB_SRC` or `WEB_ADMIN_SRC` in `deploy/.env` to use other paths.
 
 ## Start here (new developers)
 
 ### What to read first
 
 1. This section, then [docs/architecture.md](docs/architecture.md): the diagram shows every service and how a request flows (edge → tiles / API → engines).
-2. [docs/operations/repo-split.md](docs/operations/repo-split.md): what each of the three repositories owns, and the rules between them.
+2. [docs/operations/repo-split.md](docs/operations/repo-split.md): what each of the four repositories owns, and the rules between them.
 3. The guide for your area:
 
    | Area | Read |
@@ -42,13 +43,14 @@ You need:
   - **yarn 1** for the API.
 - **git with SSH access** to the `chanra-igtech` repositories.
 
-Clone the three repositories into one folder; the local stack expects them side by side:
+Clone the four repositories into one folder; the local stack expects them side by side:
 
 ```bash
 mkdir Jalat-Map-Service && cd Jalat-Map-Service
 git clone git@github.com:chanra-igtech/jalat-map-config.git
 git clone git@github.com:chanra-igtech/jalat-map-api.git
 git clone git@github.com:chanra-igtech/jalat-map-web.git
+git clone git@github.com:chanra-igtech/jalat-map-web-admin.git
 cd jalat-map-config
 ```
 
@@ -81,6 +83,7 @@ Day to day, `docker compose -f deploy/docker-compose.yml up -d` starts everythin
 |---|---|---|
 | An API endpoint, validation, address normalising | jalat-map-api | `src/` (see its README) |
 | The web app | jalat-map-web | `src/` (see its README) |
+| The admin web UI (API keys, datasets, common places screens) | jalat-map-web-admin | `src/` (see its README) |
 | Map colours, labels, POI icons | jalat-map-config | `services/styles/` ([map-styles.md](docs/map-styles.md)) |
 | Which OSM data goes into tiles, the update schedule | jalat-map-config | `pipeline/` ([dataset-versioning.md](docs/operations/dataset-versioning.md)) |
 | Routing behaviour (moto speeds, reachability) | jalat-map-config | `services/routing/`, `pipeline/regions/` |
@@ -121,6 +124,8 @@ Day to day, `docker compose -f deploy/docker-compose.yml up -d` starts everythin
 | Search returns nothing | Nominatim is still importing (`docker compose logs -f nominatim`), or `geocode-index` hasn't run. |
 | API says `This API key may not be used from this origin` | A browser key whose `allowedOrigins` doesn't include the page's address. Phone or other apps should use a key without origins. |
 | `/` returns 502 but tiles work | The `web` service is down, or jalat-map-web isn't cloned next to this repository. |
+| `/admin/` returns 502 | The `web-admin` service is down, or (on a server) its first image hasn't been deployed yet: it then runs with 0 replicas. |
+| `/admin/` returns 403 | Your address isn't in `OPS_ALLOW`. |
 | `npm install` fails with `edgesOut` | npm 10: use npm 11. |
 
 | Doc | Contents |
@@ -140,7 +145,7 @@ Day to day, `docker compose -f deploy/docker-compose.yml up -d` starts everythin
 | [docs/operations/monitoring.md](docs/operations/monitoring.md) | Prometheus alerts, Telegram, Grafana dashboards, staging alert test |
 | [docs/operations/backup-restore.md](docs/operations/backup-restore.md) | restic backups to OBS, restore drill, disaster recovery (RTO about 1 h) |
 | [docs/operations/load-testing.md](docs/operations/load-testing.md) | k6 tests, results, routing capacity and tuning |
-| [docs/operations/repo-split.md](docs/operations/repo-split.md) | The three repositories, per-component versions, working across them |
+| [docs/operations/repo-split.md](docs/operations/repo-split.md) | The four repositories, per-component versions, working across them |
 
 ## Status
 
@@ -202,6 +207,7 @@ docker compose -f deploy/docker-compose.yml up -d --build martin nginx
 | URL | What |
 |---|---|
 | http://localhost:8080/ | Demo app (jalat-map-web): search, pickup and drop-offs, distance and ETA |
+| http://localhost:8080/admin/ | Admin web UI (jalat-map-web-admin); sign in with `ADMIN_TOKEN` from `deploy/.env` |
 | http://localhost:8080/khmer-labels.html | Khmer label check (`?faces=off` shows the glyph-only fallback) |
 | http://localhost:8080/styles/index.json | Style list (`osm-bright`, `positron` and the `jalat-light` draft, each in `km`, `en` and `bilingual`) |
 | http://localhost:8080/tiles/cambodia | TileJSON; tiles at `/tiles/cambodia/{z}/{x}/{y}` (the `X-Cache-Status` header shows cache HIT or MISS) |

@@ -14,6 +14,9 @@ map $http_x_request_id $api_request_id {
   ""      $request_id;
 }
 limit_req_zone $binary_remote_addr zone=api_per_ip:10m rate=${API_RATE_LIMIT};
+# Admin API (/admin/v1/, office/VPN only): its own budget, so busy API clients behind the same
+# address don't throttle the admin UI. Slow enough to make guessing the admin token pointless.
+limit_req_zone $binary_remote_addr zone=admin_per_ip:1m rate=10r/s;
 
 # Scheme of the public URL. Behind a proxy that terminates TLS (TLS_MODE=off on a shared server),
 # nginx itself sees http: the proxy's X-Forwarded-Proto says what the client used, so style and

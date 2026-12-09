@@ -51,7 +51,16 @@ services:
     mem_limit: 64m
     logging: *logging
 
-  # edge: styles, fonts, tile cache, rate limits; proxies `/` to web and /api to the gateway
+  # admin web UI at /admin/ (calls the admin service through the edge at /admin/v1/)
+  web-admin:
+    image: ${REGISTRY:-jalat}/map-web-admin:${WEB_ADMIN_TAG:-latest}
+    build: { context: "${WEB_ADMIN_SRC:-../../jalat-map-web-admin}" }   # the jalat-map-web-admin checkout next to this repository
+    restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
+
+  # edge: styles, fonts, tile cache, rate limits; proxies `/` to web, /api to the gateway,
+  # /admin/ to web-admin and /admin/v1/ to the admin service
   nginx:
     image: ${REGISTRY:-jalat}/map-edge:${EDGE_TAG:-latest}
     build: { context: .., dockerfile: services/nginx/Dockerfile }

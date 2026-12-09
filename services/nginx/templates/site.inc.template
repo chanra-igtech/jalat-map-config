@@ -122,6 +122,57 @@ location = /config.json {
   return 200 '{"apiBaseUrl":"/api/v1","apiKey":"${DEMO_API_KEY}"}';
 }
 
+# --- admin: web UI (jalat-map-web-admin) and the admin service's API, office/VPN only ---
+# OPS_ALLOW limits who reaches them (a CIDR, or `all`); every API call still needs the admin
+# token (Authorization: Bearer). The admin service's Swagger (/admin/docs) stays internal.
+# Resolved per request, so the edge runs without them (502).
+# Readiness of the gateway and every engine, for the admin UI's overview (/healthz/api is
+# private networks only). Read-only, no token needed beyond OPS_ALLOW.
+location = /admin/v1/health/gateway {
+  allow ${OPS_ALLOW};
+  deny all;
+  access_log off;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $gateway_health http://${GATEWAY_UPSTREAM}/health;
+  proxy_pass $gateway_health;
+  proxy_cache off;
+  add_header Cache-Control "no-store" always;
+}
+
+location /admin/v1/ {
+  allow ${OPS_ALLOW};
+  deny all;
+  limit_req zone=admin_per_ip burst=30 nodelay;
+  client_max_body_size 64k;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $admin_upstream http://${ADMIN_UPSTREAM};
+  proxy_pass $admin_upstream;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  proxy_set_header X-Request-Id $api_request_id;
+  proxy_read_timeout 120s;   # a manual common places sync can take a while
+  proxy_cache off;
+  add_header Cache-Control "no-store" always;
+}
+
+location /admin/ {
+  allow ${OPS_ALLOW};
+  deny all;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $web_admin_upstream http://${WEB_ADMIN_UPSTREAM};
+  proxy_pass $web_admin_upstream;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+  proxy_cache off;
+}
+location = /admin { absolute_redirect off; return 301 /admin/; }
+
 # --- Grafana (Phase 6 monitoring), behind its own login. OPS_ALLOW limits who reaches it
 # (a CIDR, or `all`). Resolved per request, so the edge runs without the monitoring stack.
 location /grafana/ {

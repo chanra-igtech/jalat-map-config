@@ -8,7 +8,8 @@
 # bump SECRETS_VERSION and deploy again (docs/operations/production.md).
 #
 # Image versions: PLATFORM_TAG (edge, tiles, routing, optimisation, app-db; this repository),
-# API_TAG (gateway, admin; jalat-map-api) and WEB_TAG (web; jalat-map-web). deploy.sh keeps them
+# API_TAG (gateway, admin; jalat-map-api), WEB_TAG (web; jalat-map-web) and WEB_ADMIN_TAG (web-admin;
+# jalat-map-web-admin). deploy.sh keeps them
 # in /etc/jalat-map/versions.env, and each repository's CI changes only its own:
 #   deploy.sh --set api=<sha>
 #
@@ -58,6 +59,8 @@ services:
       DEMO_API_KEY: ${DEMO_API_KEY:-}
       OPS_ALLOW: ${OPS_ALLOW:-all}
       WEB_UPSTREAM: web:8080
+      WEB_ADMIN_UPSTREAM: web-admin:8080
+      ADMIN_UPSTREAM: admin:3001
     # Host mode: nginx sees real client addresses (per-IP limits, private-only health
     # endpoints). Swarm's ingress mesh would show every client as a 10.x address.
     ports:
@@ -210,6 +213,21 @@ services:
       restart_policy: *restart
       resources:
         limits: { cpus: "0.5", memory: 64M }
+        reservations: { memory: 16M }
+    logging: *logging
+
+  # Admin web UI (jalat-map-web-admin) at /admin/, behind OPS_ALLOW. It calls the admin service
+  # through the edge (/admin/v1/) with the admin token the operator signs in with.
+  web-admin:
+    image: ${REGISTRY:-jalat}/map-web-admin:${WEB_ADMIN_TAG:-latest}
+    networks: [internal]
+    deploy:
+      replicas: ${WEB_ADMIN_REPLICAS:-1}   # deploy.sh sets 0 while the image doesn't exist yet
+      update_config: { parallelism: 1, delay: 5s, order: start-first, failure_action: rollback, monitor: 20s }
+      rollback_config: { parallelism: 1, order: start-first }
+      restart_policy: *restart
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
         reservations: { memory: 16M }
     logging: *logging
 
