@@ -1,6 +1,6 @@
 # Cambodian address handling
 
-Status: Phase 3 assessment, measured on the OSM extract of 2026-12-07 and COD-AB Cambodia (2023-01-17). The gateway's address normaliser (Phase 5, `src/api/geocoding/normalizer/` in the jalat-map-api repository) implements these rules; its unit tests use the cases below.
+Status: Phase 3 assessment, measured on the OSM extract of 2026-12-07 and COD-AB Cambodia (2023-01-17). The gateway's address normaliser (Phase 5, `src/api/client/geocoding/normalizer/` in the jalat-map-api repository) implements these rules; its unit tests use the cases below.
 
 ## The rule: no invented address parts
 
