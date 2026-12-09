@@ -74,7 +74,7 @@ Motorcycles are the dominant last-mile vehicle in Cambodia, and Valhalla's costi
 - **Gateway and admin share one image** with two entry points: the admin service is a few controllers and doesn't justify a second build.
 - **No ORM:** plain `pg` with parameterised SQL. The app database is a handful of tables plus PostGIS functions written by the pipeline (`admin.lookup`, `geocoding.suggest`), and an ORM would only wrap them.
 - **Cache: Valkey 8** (the BSD-licensed Redis fork, protocol-compatible, used through ioredis). It caches geocoding and routing results and API-key lookups, and holds the per-key rate-limit windows. We don't use `@nestjs/throttler`: the limit is per key, not per IP, which is about 20 lines with `INCR`/`EXPIRE`. nginx's `limit_req` covers per-IP abuse.
-- **Circuit breaker written in-house** (about 50 lines, `common/upstream.ts`), not opossum. opossum 10 needs Node 22 and the local toolchain runs 20, while older versions are unmaintained.
+- **Circuit breaker written in-house** (about 50 lines, `common/classes/upstream.class.ts`), not opossum. opossum 10 needs Node 22 and the local toolchain runs 20, while older versions are unmaintained.
 
 ## Frontend: MapLibre GL JS
 

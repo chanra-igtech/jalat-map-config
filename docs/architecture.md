@@ -52,8 +52,8 @@ flowchart TB
 | vector-tile-server | Martin, fronted by nginx `proxy_cache` | Long-running | `active/<region>.mbtiles` (ro) | none |
 | geocoding-service | Nominatim + its PostgreSQL/PostGIS | Long-running; daily replication | Geofabrik diffs | its own DB volume |
 | routing-service | Valhalla 3.9.3 (`services/routing`), plus VROOM 1.15.0 behind a small wrapper (`services/optimization`) | Long-running | `active/valhalla/` (ro); VROOM has no data | none |
-| map-api-gateway | NestJS (jalat-map-api repository, `dist/api/gateway/main.js`) | Long-running, 2 replicas in production | all engines, Valkey, app DB, active manifest | Valkey cache |
-| map-admin-service | NestJS (same image, `dist/api/admin/main.js`) | Long-running, internal only | app DB, Valkey, dataset manifests, history.log | API keys |
+| map-api-gateway | NestJS (jalat-map-api repository, `dist/main.js`) | Long-running, 2 replicas in production | all engines, Valkey, app DB, active manifest | Valkey cache |
+| map-admin-service | NestJS (same image, `dist/main-admin.js`) | Long-running, internal only | app DB, Valkey, dataset manifests, history.log | API keys |
 | web app (not in the spec) | `map-web` image from the jalat-map-web repository: nginx serving the built MapLibre app | Long-running, 2 replicas in production; nginx proxies `/` to it | `/config.json`, styles, tiles and API through the edge | none |
 
 **Why import and generator share an image.** They run in sequence on the same files, need the same tools (osmium, Java), and are never deployed separately. Each step is still its own command, so either can be run alone.

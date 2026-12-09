@@ -4,8 +4,8 @@ Two NestJS 11 apps built from one image (the jalat-map-api repository, image `ja
 
 | App | Entry | Port | Reachable from |
 |---|---|---|---|
-| map-api-gateway | `dist/api/gateway/main.js` | 3000 | nginx at `/api/` (public); `127.0.0.1:3000` on the host |
-| map-admin-service | `dist/api/admin/main.js` | 3001 | internal network only; `127.0.0.1:3101` on the host. nginx does not route to it |
+| map-api-gateway | `dist/main.js` | 3000 | nginx at `/api/` (public); `127.0.0.1:3000` on the host |
+| map-admin-service | `dist/main-admin.js` | 3001 | internal network only; `127.0.0.1:3101` on the host. nginx does not route to it |
 
 ```
 client ──x-api-key──▶ nginx /api/ (per-IP limit_req) ──▶ gateway ──▶ Nominatim · Valhalla · VROOM

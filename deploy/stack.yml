@@ -235,7 +235,7 @@ services:
   # Internal only: no published port, not routed by nginx. Use deploy/scripts/admin.sh.
   admin:
     image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
-    command: ["node", "--enable-source-maps", "dist/api/admin/main.js"]
+    command: ["node", "--enable-source-maps", "dist/main-admin.js"]
     environment:
       <<: *api-env
       PORT: "3001"

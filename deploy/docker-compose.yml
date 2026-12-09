@@ -147,7 +147,7 @@ services:
   # map-admin-service: internal only (API keys, datasets, pipeline history). Never routed by nginx.
   admin:
     image: ${REGISTRY:-jalat}/map-api:${API_TAG:-latest}
-    command: ["node", "--enable-source-maps", "dist/api/admin/main.js"]
+    command: ["node", "--enable-source-maps", "dist/main-admin.js"]
     depends_on:
       redis: { condition: service_healthy }
       app-db: { condition: service_healthy }
