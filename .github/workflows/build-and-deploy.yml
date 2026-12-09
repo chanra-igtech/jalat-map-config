@@ -4,9 +4,8 @@ name: Build and deploy (reusable)
 # linux/amd64 and pushes them to Huawei SWR (tags: commit sha and latest), then deploys that sha
 # on the environment's Swarm node with deploy/scripts/deploy.sh.
 #
-# Until api/ and frontend/ move to their own repositories (docs/operations/repo-split.md), this
-# workflow also builds map-api and map-web and sets all three versions. After the split, remove
-# those two matrix entries, the API test step and `--set api=... --set web=...` below.
+# Only the platform's images: map-api and map-web are built and deployed by the jalat-map-api and
+# jalat-map-web repositories (`deploy.sh --set api=<sha>` / `--set web=<sha>`).
 #
 # The node holds its own settings and runtime secrets (/etc/jalat-map/stack.env and secrets/,
 # docs/operations/production.md); CI only copies the deploy files and chooses the image tag.
@@ -37,17 +36,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: yarn
-          cache-dependency-path: api/yarn.lock
-      - name: API lint and unit tests
-        working-directory: api
-        run: |
-          yarn install --frozen-lockfile
-          yarn lint
-          yarn test
       - name: Monitoring configuration (promtool, amtool, dashboards)
         run: deploy/monitoring/test.sh
       - name: Pipeline tests (bats on the fixture PBF)
@@ -62,14 +50,12 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { image: map-api,          context: api,                   file: api/Dockerfile }
           - { image: map-edge,         context: .,                     file: services/nginx/Dockerfile }
           - { image: map-tiles,        context: .,                     file: services/tiles/Dockerfile }
           - { image: map-routing,      context: services/routing,      file: services/routing/Dockerfile }
           - { image: map-optimization, context: services/optimization, file: services/optimization/Dockerfile }
           - { image: map-app-db,       context: .,                     file: services/app-db/Dockerfile }
           - { image: map-pipeline,     context: pipeline,              file: pipeline/Dockerfile, target: runtime }
-          - { image: map-web,          context: frontend,              file: frontend/Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -126,7 +112,7 @@ jobs:
           $SSH bash -s -- "$SHA" <<'EOF'
           set -euo pipefail
           sha="$1"
-          /opt/jalat-map/deploy/scripts/deploy.sh --set platform="$sha" --set api="$sha" --set web="$sha"
+          /opt/jalat-map/deploy/scripts/deploy.sh --set platform="$sha"
           docker image prune -f --filter "until=168h" >/dev/null
           EOF
       - name: Remove the key

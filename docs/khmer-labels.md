@@ -14,7 +14,7 @@ Older MapLibre GL JS drew one glyph per codepoint and got all of this wrong. Can
 
 ## What we tested
 
-`frontend/khmer-labels.html` (served at `/khmer-labels.html`) draws 10 place names chosen to exercise all of the cases above. It draws them as MapLibre symbol labels using the platform's real styles and fonts, and puts the same strings as browser-shaped HTML text underneath. Rendered with MapLibre GL JS **6.21.0** in headless Chromium.
+`khmer-labels.html` in the jalat-map-web repository (served at `/khmer-labels.html`) draws 10 place names chosen to exercise all of the cases above. It draws them as MapLibre symbol labels using the platform's real styles and fonts, and puts the same strings as browser-shaped HTML text underneath. Rendered with MapLibre GL JS **6.21.0** in headless Chromium.
 
 | Mode | How Khmer is drawn | Result |
 |---|---|---|

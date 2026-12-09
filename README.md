@@ -1,6 +1,18 @@
-# Jalat Map Service
+# Jalat Map: platform (jalat-map-config)
 
 Self-hosted map platform for Jalat last-mile delivery. It provides vector tiles, Khmer and English geocoding, car and motorcycle routing, and multi-stop optimisation for the whole of Cambodia, all built from OpenStreetMap. Other countries can be added later through region configs.
+
+The platform is three repositories, cloned side by side:
+
+```
+Jalat-Map-Service/
+  jalat-map-config/   this repository: OSM pipeline, tiles, geocoding, routing, edge (nginx), styles,
+                      Swarm stack, server settings, monitoring, backups, docs
+  jalat-map-api/      API gateway and admin service (map-api image)    git@github.com:chanra-igtech/jalat-map-api.git
+  jalat-map-web/      web app (map-web image)                          git@github.com:chanra-igtech/jalat-map-web.git
+```
+
+The local stack (`deploy/docker-compose.yml`) builds the API and web images from `../jalat-map-api` and `../jalat-map-web`. Set `API_SRC` or `WEB_SRC` in `deploy/.env` to use other paths.
 
 | Doc | Contents |
 |---|---|
@@ -19,7 +31,7 @@ Self-hosted map platform for Jalat last-mile delivery. It provides vector tiles,
 | [docs/operations/monitoring.md](docs/operations/monitoring.md) | Prometheus alerts, Telegram, Grafana dashboards, staging alert test |
 | [docs/operations/backup-restore.md](docs/operations/backup-restore.md) | restic backups to OBS, restore drill, disaster recovery (RTO about 1 h) |
 | [docs/operations/load-testing.md](docs/operations/load-testing.md) | k6 tests, results, routing capacity and tuning |
-| [docs/operations/repo-split.md](docs/operations/repo-split.md) | Moving `api/` and `frontend/` to their own repositories; per-component versions |
+| [docs/operations/repo-split.md](docs/operations/repo-split.md) | The three repositories, per-component versions, working across them |
 
 ## Status
 
@@ -123,15 +135,9 @@ curl -s 'localhost:8080/api/v1/geocoding/search?q=Central%20Market' -H 'x-api-ke
 | http://localhost:8080/api/docs | Swagger, with real examples |
 | http://127.0.0.1:3101/admin/docs | Admin service: API keys, datasets, pipeline history (internal only) |
 
-### Frontend development
+### Web app and API development
 
-Needs Node 20.19+ or 22.12+ (Vite 8) and npm 11. With npm 10, `npm install` fails with an `edgesOut` error.
-
-```bash
-cd frontend
-npm install
-MAP_EDGE_URL=http://localhost:8080 npm run dev   # proxies /tiles, /styles, /fonts to the edge
-```
+These live in their own repositories. See the READMEs of `jalat-map-web` (Node 20.19+ or 22.12+, npm 11, `npm run dev` against this edge) and `jalat-map-api`.
 
 ## Tests
 
@@ -140,20 +146,12 @@ MAP_EDGE_URL=http://localhost:8080 npm run dev   # proxies /tiles, /styles, /fon
 docker build --target test -t jalat/map-pipeline:test pipeline/
 docker run --rm jalat/map-pipeline:test
 
-# Styles (spec validation, fonts, label expressions) and frontend unit tests
+# Styles (spec validation, fonts, label expressions); also run during the edge image build
 (cd services/styles && npm ci && npm test)
-(cd frontend && npm ci && npm test)
 
-# Frontend end to end, desktop and phone, against the running edge (default http://localhost:8080)
-(cd frontend && npx playwright install chromium && npm run test:e2e)
-```
-
-The edge image also runs the style and frontend unit tests during its build.
-
-```bash
-# API: unit tests (also run in the image build), then end to end through the edge and the admin service
-(cd api && yarn install && yarn test)
-(cd api && ADMIN_TOKEN=... yarn test:e2e)
+# Web app end to end (desktop and phone) and API end to end, against the running stack
+(cd ../jalat-map-web && npx playwright install chromium && npm run test:e2e)
+(cd ../jalat-map-api && ADMIN_TOKEN=... yarn test:e2e)
 
 # Geocoding, against the running stack: SQL self-test (synthetic data, rolled back) and the golden queries
 docker compose -f deploy/docker-compose.yml run --rm pipeline db-selftest

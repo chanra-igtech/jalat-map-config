@@ -1,6 +1,6 @@
 # API gateway and admin service
 
-Two NestJS 11 apps built from one image (`api/`, `jalat/map-api`):
+Two NestJS 11 apps built from one image (the jalat-map-api repository, image `jalat/map-api`):
 
 | App | Entry | Port | Reachable from |
 |---|---|---|---|
@@ -149,7 +149,7 @@ Valkey 8 is the cache. It has no persistence, uses `allkeys-lru` and a 128 MB li
 ## Tests
 
 ```bash
-cd api
+cd ../jalat-map-api    # the API repository, next to this one
 yarn test        # 78 unit tests: normalisers, adapters on recorded engine responses, breaker, services, HTTP contract
                  # (also run during the image build)
 ADMIN_TOKEN=... yarn test:e2e   # 28 e2e tests through the edge (E2E_BASE_URL, default http://localhost:8080)

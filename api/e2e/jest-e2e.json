@@ -1,8 +1,0 @@
-{
-  "testEnvironment": "node",
-  "rootDir": "..",
-  "roots": ["<rootDir>/e2e"],
-  "testMatch": ["**/*.e2e-spec.ts"],
-  "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.json" }] },
-  "testTimeout": 60000
-}
