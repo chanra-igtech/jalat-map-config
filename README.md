@@ -8,6 +8,7 @@ The platform is three repositories, cloned side by side:
 Jalat-Map-Service/
   jalat-map-config/   this repository: OSM pipeline, tiles, geocoding, routing, edge (nginx), styles,
                       Swarm stack, server settings, monitoring, backups, docs
+                                                                       git@github.com:chanra-igtech/jalat-map-config.git
   jalat-map-api/      API gateway and admin service (map-api image)    git@github.com:chanra-igtech/jalat-map-api.git
   jalat-map-web/      web app (map-web image)                          git@github.com:chanra-igtech/jalat-map-web.git
 ```

@@ -4,7 +4,7 @@ The Jalat Map platform is three git repositories, cloned side by side in `Jalat-
 
 | Repository | Contents | Images | Deploys with |
 |---|---|---|---|
-| **jalat-map-config** (this one) | pipeline, tiles, geocoding, routing, edge, styles, Swarm stack, server settings, monitoring, backups, docs | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
+| **jalat-map-config** (this one, `git@github.com:chanra-igtech/jalat-map-config.git`) | pipeline, tiles, geocoding, routing, edge, styles, Swarm stack, server settings, monitoring, backups, docs | map-edge, map-tiles, map-routing, map-optimization, map-app-db, map-pipeline | `deploy.sh --set platform=<sha>` |
 | **jalat-map-api** (`git@github.com:chanra-igtech/jalat-map-api.git`) | API gateway and admin service | map-api | `deploy.sh --set api=<sha>` |
 | **jalat-map-web** (`git@github.com:chanra-igtech/jalat-map-web.git`) | web app | map-web | `deploy.sh --set web=<sha>` |
 
@@ -30,11 +30,7 @@ The two new repositories' `development` branches were pushed with `[skip ci]`, s
      - `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`
      - the `PROD_*` versions
    - Create the `development` and `production` environments, with required reviewers on `production`.
-2. **Publish jalat-map-config and let its dev deploy finish.** That puts `deploy.sh --set`, versions.env and the web service on the dev server:
-
-   ```bash
-   cd jalat-map-config && git remote add origin <URL> && git push -u origin development
-   ```
+2. **Let jalat-map-config's dev deploy finish.** Its `development` branch was pushed on 2026-12-09. The deploy puts `deploy.sh --set`, versions.env and the web service on the dev server. If the secrets weren't there yet, re-run the Development workflow once they are.
 
 3. **Deploy the API and the web app to dev.** Push a commit to `development` in each, or use "Run workflow" on its Development workflow.
 4. **Check dev.**
