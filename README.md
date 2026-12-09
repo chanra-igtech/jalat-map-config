@@ -15,6 +15,114 @@ Jalat-Map-Service/
 
 The local stack (`deploy/docker-compose.yml`) builds the API and web images from `../jalat-map-api` and `../jalat-map-web`. Set `API_SRC` or `WEB_SRC` in `deploy/.env` to use other paths.
 
+## Start here (new developers)
+
+### What to read first
+
+1. This section, then [docs/architecture.md](docs/architecture.md): the diagram shows every service and how a request flows (edge → tiles / API → engines).
+2. [docs/operations/repo-split.md](docs/operations/repo-split.md): what each of the three repositories owns, and the rules between them.
+3. The guide for your area:
+
+   | Area | Read |
+   |---|---|
+   | Map data, tiles | [dataset-versioning.md](docs/operations/dataset-versioning.md) |
+   | Map look | [map-styles.md](docs/map-styles.md), [khmer-labels.md](docs/khmer-labels.md) |
+   | Geocoding | [geocoding.md](docs/operations/geocoding.md), [address-handling.md](docs/address-handling.md) |
+   | Routing | [routing.md](docs/operations/routing.md), [routing-limitations.md](docs/routing-limitations.md) |
+   | API | [api.md](docs/operations/api.md), and the jalat-map-api README |
+   | Servers and deploys | [production.md](docs/operations/production.md), [monitoring.md](docs/operations/monitoring.md), [backup-restore.md](docs/operations/backup-restore.md) |
+
+### Set up your machine (once)
+
+You need:
+
+- **Docker Desktop with at least 4 GB of memory** (Settings → Resources) and about 5 GB of free disk. On Apple Silicon, every image here is multi-arch.
+- **Node 20.19+ or 22.12+**, plus:
+  - **npm 11** for the styles and the web app. npm 10 fails with an `edgesOut` error. Install it with `npm i -g npm@11`, or run `npx -y npm@11 ...`.
+  - **yarn 1** for the API.
+- **git with SSH access** to the `chanra-igtech` repositories.
+
+Clone the three repositories into one folder; the local stack expects them side by side:
+
+```bash
+mkdir Jalat-Map-Service && cd Jalat-Map-Service
+git clone git@github.com:chanra-igtech/jalat-map-config.git
+git clone git@github.com:chanra-igtech/jalat-map-api.git
+git clone git@github.com:chanra-igtech/jalat-map-web.git
+cd jalat-map-config
+```
+
+### Run the whole platform locally (first time, about 20 minutes)
+
+1. **Settings.** `cp deploy/.env.example deploy/.env`. Fill in `APP_DB_PASSWORD`, `NOMINATIM_PASSWORD`, `API_KEY_PEPPER` and `ADMIN_TOKEN`; any random values work locally, e.g. `openssl rand -hex 32`. Never commit `deploy/.env`.
+2. **Map data.** Build tiles and the routing graph (about 3 minutes):
+
+   ```bash
+   docker compose -f deploy/docker-compose.yml run --rm pipeline initial-import cambodia
+   ```
+
+3. **Geocoding data.** Nominatim imports on its first start (about 10 minutes):
+
+   ```bash
+   docker compose -f deploy/docker-compose.yml run --rm pipeline fetch-geocoding-data
+   docker compose -f deploy/docker-compose.yml up -d --build
+   docker compose -f deploy/docker-compose.yml run --rm pipeline admin-import cambodia
+   docker compose -f deploy/docker-compose.yml run --rm pipeline geocode-index cambodia
+   ```
+
+4. **Check.** `docker compose -f deploy/docker-compose.yml ps` should show every service `healthy`. Then open http://localhost:8080/.
+5. **API key for the demo app.** Create a browser key with the curl command in [Quick start](#quick-start-local) below, add `"allowedOrigins":["http://localhost:8080"]` to its JSON, and put the key in `deploy/.env` as `DEMO_API_KEY=`. Then run `docker compose -f deploy/docker-compose.yml up -d nginx`. The demo app now searches and routes through the API.
+
+Day to day, `docker compose -f deploy/docker-compose.yml up -d` starts everything again. The data stays in `map-data/` and in Docker volumes.
+
+### Where to make a change
+
+| You want to change | Repository | Where |
+|---|---|---|
+| An API endpoint, validation, address normalising | jalat-map-api | `src/` (see its README) |
+| The web app | jalat-map-web | `src/` (see its README) |
+| Map colours, labels, POI icons | jalat-map-config | `services/styles/` ([map-styles.md](docs/map-styles.md)) |
+| Which OSM data goes into tiles, the update schedule | jalat-map-config | `pipeline/` ([dataset-versioning.md](docs/operations/dataset-versioning.md)) |
+| Routing behaviour (moto speeds, reachability) | jalat-map-config | `services/routing/`, `pipeline/regions/` |
+| nginx routes, caching, rate limits | jalat-map-config | `services/nginx/templates/` |
+| A server setting, secret or new environment variable | jalat-map-config | `deploy/stack.yml`, `deploy/stack.env.example`, `deploy/docker-compose.yml` |
+| Alerts and dashboards | jalat-map-config | `deploy/monitoring/` |
+
+### Branches, commits and deploys
+
+- **Branches.** `development` → `uat` → `master`. A push to each deploys to the dev, UAT or production server.
+- **Your work.**
+  1. Branch from `development` and name the branch after the ticket, e.g. `123-api-add-reverse-cache`.
+  2. Open a pull request into `development`.
+  3. To release, merge `development` into `uat`, and after acceptance `uat` into `master`.
+- **Commit messages** follow Conventional Commits, as in the other Jalat services: `feat(api): ...`, `fix(styles): ...`, `docs: ...`, `ci: ...`. Add `[skip ci]` only to a commit that must not deploy, e.g. a CI-only change.
+- **Before you push,** run the tests of what you changed (see [Tests](#tests)).
+- **Release order.**
+  - When a change needs a new setting, release this repository first (`stack.yml`), then the API or the web app.
+  - When an API change breaks the web app, release the API first, keeping the old fields until the web app no longer uses them.
+- **What runs where** on a server: `sudo /opt/jalat-map/deploy/scripts/deploy.sh --show`.
+
+### Rules
+
+- No secrets, map data (`*.pbf`, `*.mbtiles`) or `deploy/.env` in git.
+- Never copy secrets or API keys between environments. Each server has its own (`deploy/scripts/init-secrets.sh`).
+- Don't change another repository's contract quietly. Contracts:
+  - the API's Swagger document
+  - the edge's `/config.json`, `/styles`, `/tiles` and `/api/v1`
+  - the database tables each side owns (see repo-split.md)
+- Docs live next to the code. A change to behaviour, settings or operations updates the matching file in `docs/` in the same pull request.
+
+### When something doesn't work
+
+| Symptom | Likely cause |
+|---|---|
+| A container is `unhealthy` or restarting | Docker memory below 4 GB (Nominatim and Valhalla need the most). Check with `docker stats`. |
+| Map is blank, `/tiles/...` returns 502 or 404 | No active dataset: run `pipeline initial-import cambodia`, then `pipeline status cambodia`. |
+| Search returns nothing | Nominatim is still importing (`docker compose logs -f nominatim`), or `geocode-index` hasn't run. |
+| API says `This API key may not be used from this origin` | A browser key whose `allowedOrigins` doesn't include the page's address. Phone or other apps should use a key without origins. |
+| `/` returns 502 but tiles work | The `web` service is down, or jalat-map-web isn't cloned next to this repository. |
+| `npm install` fails with `edgesOut` | npm 10: use npm 11. |
+
 | Doc | Contents |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | System diagram, services, dataset lifecycle |
