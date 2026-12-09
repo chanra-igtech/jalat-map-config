@@ -57,7 +57,7 @@ DNS for `SERVER_NAME` must point to the node before the first deploy, so certbot
 
 ## Deploying a new version
 
-CI does this on every push to `master` (`.github/workflows/production.yml`, production node) and to `development` (`development.yml`, dev node). Both call the same reusable workflow, `build-and-deploy.yml`, with their own `PROD_*` or `DEV_*` repository secrets (SWR registry, organisation, region, access key and login key; ssh host, user and key, under the same names as the other Jalat services):
+CI does this on every push to `master` (`.github/workflows/production.yml`, production node), to `uat` (`uat.yml`, UAT node) and to `development` (`development.yml`, dev node). All three call the same reusable workflow, `build-and-deploy.yml`, with their own `PROD_*`, `UAT_*` or `DEV_*` repository secrets (SWR registry, organisation, region, access key and login key; ssh host, user and key, under the same names as the other Jalat services):
 
 1. **Test.** API lint and unit tests, the monitoring config checks (`deploy/monitoring/test.sh`) and the pipeline bats suite.
 2. **Build and push.** Builds the images for linux/amd64 and pushes them to SWR as `<sha>` and `latest`: map-edge, map-tiles, map-routing, map-optimization, map-app-db and map-pipeline (the platform), plus map-api and map-web until those move to their own repositories ([repo-split.md](repo-split.md)).
@@ -132,6 +132,24 @@ EDGE_HTTPS_PORT=8444      # unused with TLS off, but must not clash
 The proxy must pass `Host` and `X-Forwarded-Proto`, because style and tile URLs are built from the request's host. The stack uses its own overlay networks and service names prefixed `jalat-map_`, so it doesn't clash with the other stacks.
 
 Backups and the load-test gate are optional on dev. Keep the weekly map update and daily geocoding update in cron, so dev data stays current.
+
+## UAT server
+
+The UAT server is where changes are accepted before production. It runs the same stack, deployed by `uat.yml` on every push to the `uat` branch.
+
+Branches flow `development` → `uat` → `master`. Merge into `uat` what passed on dev, and into `master` what passed UAT. Each of the three repositories (config, API, web) has its own `uat.yml`.
+
+Set the node up once, like the dev server:
+
+1. Follow [First installation](#first-installation), with its own `stack.env`:
+   - `REGISTRY` pointing to the UAT SWR organisation
+   - `SERVER_NAME=maps-uat.<jalat-domain>` and `PUBLIC_URL=https://maps-uat.<jalat-domain>`
+   - a UAT Telegram chat in `ALERT_TELEGRAM_CHAT_ID`
+2. For sizes, use the dev values above on a small node, or production's if UAT is also used for load tests. The shared-server settings above apply too.
+3. Generate its own secrets with `init-secrets.sh`. API keys made on UAT work only on UAT.
+4. In each repository, add the `UAT_*` secrets (the same eight names as `DEV_*`) and a `uat` GitHub environment. Required reviewers on `uat` are optional.
+
+Keep the weekly map update and the daily geocoding update in cron there, so UAT data matches what production will have. Backups are optional.
 
 ## Secrets
 

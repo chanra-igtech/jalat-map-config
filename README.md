@@ -69,8 +69,9 @@ deploy/          docker-compose.yml (local), stack.yml + stack.env.example (Swar
   monitoring/    Prometheus (alerts + unit tests), Alertmanager (Telegram), Grafana dashboards, blackbox
   backup/        backup.sh (restic → OBS), restore-drill.sh
   loadtest/      k6: tiles, geocoding, routing
-.github/workflows/  build-and-deploy.yml (test, build 7 images linux/amd64 → SWR, ssh deploy),
-                 called by development.yml (branch development) and production.yml (branch master)
+.github/workflows/  build-and-deploy.yml (test, build the platform images linux/amd64 → SWR, ssh deploy),
+                 called by development.yml (branch development), uat.yml (branch uat) and
+                 production.yml (branch master)
 docs/
 ```
 

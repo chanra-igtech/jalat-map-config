@@ -1,0 +1,31 @@
+name: CICD Workflow - UAT
+
+# Every push to `uat`: test, build, push to the UAT SWR, deploy to the UAT Swarm node.
+# The steps are in build-and-deploy.yml. Repository secrets (names as in the other Jalat services):
+#   UAT_REGISTRY, UAT_SWR_ORG_NAME, UAT_REGION, UAT_ACCESS_KEY_ID, UAT_SWR_LOGIN_KEY   SWR
+#   UAT_HOSTNAME, UAT_USERNAME, UAT_HUAWEI_PRIVATE_KEY                                  ssh to the UAT node
+# The UAT node needs the same one-time setup as the dev node (docs/operations/production.md, "UAT server").
+
+on:
+  push:
+    branches: [uat]
+  workflow_dispatch:
+
+concurrency:
+  group: uat
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    uses: ./.github/workflows/build-and-deploy.yml
+    with:
+      environment: uat
+    secrets:
+      registry: ${{ secrets.UAT_REGISTRY }}
+      swr_org_name: ${{ secrets.UAT_SWR_ORG_NAME }}
+      region: ${{ secrets.UAT_REGION }}
+      access_key_id: ${{ secrets.UAT_ACCESS_KEY_ID }}
+      swr_login_key: ${{ secrets.UAT_SWR_LOGIN_KEY }}
+      hostname: ${{ secrets.UAT_HOSTNAME }}
+      username: ${{ secrets.UAT_USERNAME }}
+      private_key: ${{ secrets.UAT_HUAWEI_PRIVATE_KEY }}

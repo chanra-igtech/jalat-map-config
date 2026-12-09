@@ -28,8 +28,8 @@ The two new repositories' `development` branches were pushed with `[skip ci]`, s
    - Add the same secrets to all three:
      - `DEV_REGISTRY`, `DEV_SWR_ORG_NAME`, `DEV_REGION`, `DEV_ACCESS_KEY_ID`, `DEV_SWR_LOGIN_KEY`
      - `DEV_HOSTNAME`, `DEV_USERNAME`, `DEV_HUAWEI_PRIVATE_KEY`
-     - the `PROD_*` versions
-   - Create the `development` and `production` environments, with required reviewers on `production`.
+     - the `UAT_*` and `PROD_*` versions
+   - Create the `development`, `uat` and `production` environments, with required reviewers on `production`.
 2. **Let jalat-map-config's dev deploy finish.** Its `development` branch was pushed on 2026-12-09. The deploy puts `deploy.sh --set`, versions.env and the web service on the dev server. If the secrets weren't there yet, re-run the Development workflow once they are.
 
 3. **Deploy the API and the web app to dev.** Push a commit to `development` in each, or use "Run workflow" on its Development workflow.
@@ -37,7 +37,7 @@ The two new repositories' `development` branches were pushed with `[skip ci]`, s
    - `sudo /opt/jalat-map/deploy/scripts/deploy.sh --show` lists the three versions.
    - The web app loads at the public URL, including search and routing.
    - The API end-to-end tests need the admin service, which has no public port. Run them against the local stack (`yarn test:e2e` in jalat-map-api).
-5. **Production.** Push `master`: config first, then API, then web. A push to `master` deploys to production.
+5. **UAT, then production.** Push `uat`, then `master`, each in the order config, API, web. Each push deploys to that environment ([production.md](production.md#uat-server)).
 
 The ssh user only needs to run `/opt/jalat-map/deploy/scripts/deploy.sh` and `docker login`. A dedicated `deploy` user in the `docker` group, with read access to `/etc/jalat-map`, is better than root.
 

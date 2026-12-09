@@ -18,7 +18,7 @@ on:
   workflow_call:
     inputs:
       environment:
-        description: GitHub environment of the deploy job (development | production)
+        description: GitHub environment of the deploy job (development | uat | production)
         required: true
         type: string
     secrets:
