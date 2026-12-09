@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
-import { BASES, LANGUAGES, buildStyle, labelExpression } from "../build-styles.mjs";
+import { BASES, COMMON_PLACES_SOURCE, LANGUAGES, buildStyle, labelExpression } from "../build-styles.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Fonts Martin serves, including the Khmer-fallback aliases (services/tiles/martin.yaml).
@@ -49,6 +49,14 @@ for (const [base, lang] of all) {
     assert.ok(!json.includes("{name:latin}") && !json.includes("{name:nonlatin}"), "legacy name tokens left");
     assert.ok(!json.includes("maptiler.com"), "upstream MapTiler URL left");
     assert.ok(json.includes("OpenStreetMap contributors"), "OSM attribution missing");
+  });
+
+  test(`${base}-${lang}: Jalat common places on top, from the edge`, () => {
+    const style = buildStyle(base, lang);
+    assert.deepEqual(style.sources[COMMON_PLACES_SOURCE].tiles, ["{PUBLIC_URL}/tiles/common-places/{z}/{x}/{y}"]);
+    const ids = style.layers.map((l) => l.id);
+    assert.deepEqual(ids.slice(-2), ["jalat-common-place-dot", "jalat-common-place-label"]);
+    for (const l of style.layers.slice(-2)) assert.equal(l["source-layer"], "common_places");
   });
 }
 

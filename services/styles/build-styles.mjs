@@ -81,6 +81,59 @@ export function labelExpression(lang, separator) {
   ];
 }
 
+// Jalat common places (the User Service's "ZoneCommonPlaces", synced by the admin service and
+// served by the gateway through nginx). Shown from z12, above the base map. Each place has one
+// `name` as typed in the User Service (Khmer or English), so the label is the same in every language.
+export const COMMON_PLACES_SOURCE = "jalat_common_places";
+export const COMMON_PLACES_MIN_ZOOM = 12;
+export function commonPlacesSource() {
+  return {
+    type: "vector",
+    tiles: [`${PUBLIC_URL}/tiles/common-places/{z}/{x}/{y}`],
+    minzoom: 8, // the gateway's first zoom with data; the layers start at COMMON_PLACES_MIN_ZOOM
+    maxzoom: 16, // over-zoomed above
+    promoteId: "id",
+  };
+}
+export function commonPlacesLayers() {
+  return [
+    {
+      id: "jalat-common-place-dot",
+      type: "circle",
+      source: COMMON_PLACES_SOURCE,
+      "source-layer": "common_places",
+      minzoom: COMMON_PLACES_MIN_ZOOM,
+      paint: {
+        "circle-color": "#e8590c",
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 6],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1.5,
+      },
+    },
+    {
+      id: "jalat-common-place-label",
+      type: "symbol",
+      source: COMMON_PLACES_SOURCE,
+      "source-layer": "common_places",
+      minzoom: 14,
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 12,
+        "text-anchor": "top",
+        "text-offset": [0, 0.6],
+        "text-max-width": 9,
+        "text-optional": true,
+      },
+      paint: {
+        "text-color": "#a1400a",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.5,
+      },
+    },
+  ];
+}
+
 function rewriteTextField(field, lang) {
   if (typeof field !== "string" || !field.includes("{name")) return field; // e.g. "{ref}"
   if (field.includes("{name:nonlatin}")) {
@@ -112,6 +165,7 @@ export function buildStyle(baseId, lang, upstreamDir = join(here, "upstream")) {
         '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>',
     },
   };
+  style.sources[COMMON_PLACES_SOURCE] = commonPlacesSource();
   style.sprite = `${PUBLIC_URL}/tiles/${base.sdf ? "sdf_sprite" : "sprite"}/${base.sprite}`;
   style.glyphs = `${PUBLIC_URL}/tiles/font/{fontstack}/{range}`;
   style["font-faces"] = FONT_FACES;
@@ -126,6 +180,7 @@ export function buildStyle(baseId, lang, upstreamDir = join(here, "upstream")) {
       layout["text-font"] = [...new Set(layout["text-font"].map((f) => FONT_MAP[f] ?? f))];
     }
   }
+  style.layers.push(...commonPlacesLayers());
   return style;
 }
 

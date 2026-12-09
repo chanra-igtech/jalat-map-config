@@ -62,6 +62,18 @@ groups:
           summary: "Nominatim data is {{ $value | humanizeDuration }} behind"
           description: "The daily geocoding update (geocoding-update.sh) hasn't applied OSM diffs for over 48 hours."
 
+      - alert: CommonPlacesSyncStale
+        # Only when the sync is on (secret user_db_url set). No successful copy of the User
+        # Service's common places for an hour: failing, or refused because it would drop too many.
+        expr: |
+          max(common_places_sync_enabled) == 1
+            unless on() (time() - max(common_places_sync_last_run_timestamp_seconds{status="ok"}) < 3600)
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "Common places haven't synced from the User Service for over an hour"
+          description: "The map keeps showing the last synced copy. GET /admin/v1/common-places shows the last runs and their errors; see docs/operations/api.md, \"Common places\"."
+
   - name: scheduled-jobs
     rules:
       # Written by the host scripts into node-exporter's textfile directory (lib-metrics.sh).

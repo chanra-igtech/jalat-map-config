@@ -135,7 +135,13 @@ done
 if [[ "${TLS_MODE:-on}" == on && "${CERTBOT_REPLICAS:-1}" != 0 && -z "${CERTBOT_EMAIL:-}" ]]; then
   die "CERTBOT_EMAIL is required for Let's Encrypt (or set CERTBOT_REPLICAS=0)"
 fi
-for s in app_db_password nominatim_password api_key_pepper admin_token swagger_password grafana_admin_password alert_telegram_bot_token; do
+# user_db_url (common places sync) is optional: "none" keeps the sync off until it is set up.
+if [[ ! -e "$SECRETS_DIR/user_db_url" ]]; then
+  printf none > "$SECRETS_DIR/user_db_url" && chmod 600 "$SECRETS_DIR/user_db_url" \
+    || die "cannot create $SECRETS_DIR/user_db_url (run deploy/scripts/init-secrets.sh)"
+  log "created $SECRETS_DIR/user_db_url = none: the common places sync is off (docs/operations/api.md)"
+fi
+for s in app_db_password nominatim_password api_key_pepper admin_token swagger_password grafana_admin_password alert_telegram_bot_token user_db_url; do
   [[ -s "$SECRETS_DIR/$s" ]] || die "missing secret $SECRETS_DIR/$s (deploy/scripts/init-secrets.sh)"
 done
 [[ -L "$MAP_DATA_DIR/$REGION/active" ]] || die "no active dataset at $MAP_DATA_DIR/$REGION/active (run the pipeline's initial-import first)"

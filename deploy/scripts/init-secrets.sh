@@ -9,6 +9,8 @@
 #               hashed with that pepper)
 #
 # alert_telegram_bot_token is never generated: put the bot token from @BotFather there.
+# user_db_url starts as "none" (common places sync off); write the read-only User Service DB URL
+# there to turn it on (docs/operations/api.md, "Common places").
 set -Eeuo pipefail
 SECRETS_DIR="${SECRETS_DIR:-/etc/jalat-map/secrets}"
 from_env=""
@@ -35,6 +37,8 @@ put api_key_pepper         API_KEY_PEPPER     48
 put admin_token            ADMIN_TOKEN        48
 put swagger_password       SWAGGER_PASSWORD   24
 put grafana_admin_password ""                 24
+if [[ -s "$SECRETS_DIR/user_db_url" ]]; then echo "kept      $SECRETS_DIR/user_db_url"
+else printf none > "$SECRETS_DIR/user_db_url"; echo "none      $SECRETS_DIR/user_db_url (common places sync off)"; fi
 if [[ ! -s "$SECRETS_DIR/alert_telegram_bot_token" ]]; then
   echo "missing   $SECRETS_DIR/alert_telegram_bot_token: write the Telegram bot token there (printf '%s' TOKEN > FILE)" >&2
   exit 1

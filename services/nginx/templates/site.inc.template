@@ -30,6 +30,33 @@ location /tiles/ {
   add_header Access-Control-Allow-Origin "${CORS_ALLOW_ORIGIN}" always;
 }
 
+# --- Jalat common places (synced from the User Service) → gateway, public like the base tiles ---
+# A regex location, so it wins over `/tiles/` (Martin). Cached for 60 s only: a place added in
+# the User Service shows on the map within the sync interval plus a minute.
+location ~ ^/tiles/common-places/(\d+)/(\d+)/(\d+)$ {
+  limit_req zone=tiles_per_ip burst=${TILE_RATE_BURST} nodelay;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  set $gateway_upstream http://${GATEWAY_UPSTREAM};
+  proxy_pass $gateway_upstream/api/v1/common-places/tiles/$1/$2/$3;
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $public_scheme;
+
+  proxy_cache tiles;
+  proxy_cache_key common-places:$request_uri;
+  proxy_cache_valid 200 204 60s;
+  proxy_cache_lock on;
+  proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+  proxy_cache_background_update on;
+  proxy_ignore_headers Cache-Control Expires;
+  gzip on;
+  gzip_types application/x-protobuf;
+  add_header X-Cache-Status $upstream_cache_status always;
+  add_header Access-Control-Allow-Origin "${CORS_ALLOW_ORIGIN}" always;
+}
+
 # Martin's catalog and metrics are internal only.
 location ~ ^/tiles/(catalog|_/metrics|health)$ { return 404; }
 

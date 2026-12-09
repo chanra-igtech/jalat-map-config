@@ -57,6 +57,30 @@ tests:
               description: "The weekly pipeline run hasn't published a new dataset for over 14 days. See the pipeline log and docs/operations/dataset-versioning.md."
       - { eval_time: 70m, alertname: MapDatasetMissing, exp_alerts: [] }
 
+  - name: common places sync stale only while the sync is on
+    interval: 1m
+    input_series:
+      - { series: 'common_places_sync_enabled{instance="admin"}', values: "1x200" }
+      - { series: 'common_places_sync_last_run_timestamp_seconds{status="ok", instance="admin"}', values: "0x200" }   # last ok run at the start
+      - { series: 'common_places_sync_last_run_timestamp_seconds{status="failed", instance="admin"}', values: "300+300x200" }
+      - { series: 'common_places_sync_enabled{instance="admin-off"}', values: "0x200" }
+    alert_rule_test:
+      - { eval_time: 80m, alertname: CommonPlacesSyncStale, exp_alerts: [] }
+      - eval_time: 100m
+        alertname: CommonPlacesSyncStale
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Common places haven't synced from the User Service for over an hour"
+              description: "The map keeps showing the last synced copy. GET /admin/v1/common-places shows the last runs and their errors; see docs/operations/api.md, \"Common places\"."
+
+  - name: common places sync off
+    interval: 1m
+    input_series:
+      - { series: 'common_places_sync_enabled{instance="admin"}', values: "0x200" }
+    alert_rule_test:
+      - { eval_time: 150m, alertname: CommonPlacesSyncStale, exp_alerts: [] }
+
   - name: no dataset reported at all
     interval: 1m
     input_series:

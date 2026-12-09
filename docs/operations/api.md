@@ -28,6 +28,7 @@ All of them sit under `/api/v1` and need an `x-api-key` header with the scope sh
 | `POST /routing/route` | routing | 10 min |
 | `POST /routing/matrix` | routing | no |
 | `POST /routing/optimize` | optimization | no |
+| `GET /common-places/tiles/{z}/{x}/{y}` | none (public, like the base tiles) | 60 s at the edge, which serves it as `/tiles/common-places/{z}/{x}/{y}` |
 
 The full reference is in Swagger, at `/api/docs` (JSON at `/api/docs-json`). Each endpoint there has a real captured example. To refresh the examples after a response shape changes:
 
@@ -133,6 +134,54 @@ With neither setting, the docs are open, which is the local default.
 
 Logs are JSON on stdout (winston), one access line per request: method, path without the query, status, duration, request ID, key ID. Query strings, which can contain addresses, are not logged.
 
+## Common places
+
+Jalat's common places are the named points the User Service keeps in its `"ZoneCommonPlaces"` table (`placeName`, `latitude`, `longitude`). The map shows them in two ways:
+
+- **Search:** `/geocoding/search` and `/geocoding/autocomplete` return them with `source: "common-place"`, `category: "jalat"` and `id: "common-place:<uuid>"` (the User Service's id). An exact or prefix match on the name comes first; looser matches come after the OSM results. Every key with the `geocoding` scope gets them.
+- **Map layer:** every style has a `jalat_common_places` source (`{PUBLIC_URL}/tiles/common-places/{z}/{x}/{y}`, layer `common_places` with `id` and `name`). Dots show from z12 and names from z14, on top of the base map.
+
+### How they get here
+
+The admin service copies the whole table into the map database (`places.common_places`) every `COMMON_PLACES_SYNC_INTERVAL_S` seconds (default 300), and 15 seconds after it starts. The map never writes to the User Service.
+
+- **Connection:** the secret `user_db_url` (stack) or `USER_DB_URL` in `deploy/.env` (compose). Every session it opens is read-only. `none` or empty turns the sync off: search and tiles then keep using the last copy.
+- **Rows left out:** rows without coordinates, at 0,0, outside the map's bounds, or with latitude and longitude swapped. They are counted by reason (`common_places_skipped{reason}` and the sync history), never guessed. Fix them in the User Service.
+- **Safety:** a sync that would delete more than half of the stored places is refused (status `refused`), since that usually means the source query or DB is wrong. If the drop is real, run it once with `?force=true`.
+- **Alert:** `CommonPlacesSyncStale` fires when the sync is on and nothing succeeded for over an hour.
+
+### Turning it on
+
+1. In the User Service database, create a login that can only read that table:
+
+   ```sql
+   CREATE ROLE jalat_map_reader LOGIN PASSWORD '<random>';
+   GRANT CONNECT ON DATABASE <user_db> TO jalat_map_reader;
+   GRANT USAGE ON SCHEMA public TO jalat_map_reader;
+   GRANT SELECT ON "ZoneCommonPlaces" TO jalat_map_reader;
+   ```
+
+   The map node must reach that database (firewall, `pg_hba.conf`).
+2. Put the URL into the secret and redeploy (a new secret needs a new `SECRETS_VERSION`):
+
+   ```bash
+   printf '%s' 'postgresql://jalat_map_reader:<password>@<host>:5432/<user_db>' > /etc/jalat-map/secrets/user_db_url
+   # bump SECRETS_VERSION in /etc/jalat-map/stack.env, then
+   deploy/scripts/deploy.sh
+   ```
+
+   `deploy.sh` creates the file with `none` when it is missing, so the stack deploys before this is set up.
+3. Check it:
+
+   ```bash
+   curl -s $ADMIN/common-places -H "Authorization: Bearer $ADMIN_TOKEN"                 # enabled, count, last runs
+   curl -s -X POST "$ADMIN/common-places/sync" -H "Authorization: Bearer $ADMIN_TOKEN"   # sync now (?force=true: see above)
+   ```
+
+   A manual sync while one is running returns 409 `SYNC_IN_PROGRESS`; with the sync off it returns 503 `SYNC_DISABLED`.
+
+A place added in the User Service shows in search within the sync interval plus 30 seconds (search cache keys include the common places version), and on the map within the interval plus one minute (edge cache).
+
 ## Cache
 
 Valkey 8 is the cache. It has no persistence, uses `allkeys-lru` and a 128 MB limit locally, and can be flushed at any time.
@@ -150,7 +199,7 @@ Valkey 8 is the cache. It has no persistence, uses `allkeys-lru` and a 128 MB li
 
 ```bash
 cd ../jalat-map-api    # the API repository, next to this one
-yarn test        # 78 unit tests: normalisers, adapters on recorded engine responses, breaker, services, HTTP contract
+yarn test        # 104 unit tests: normalisers, adapters on recorded engine responses, breaker, services, HTTP contract
                  # (also run during the image build)
 ADMIN_TOKEN=... yarn test:e2e   # 28 e2e tests through the edge (E2E_BASE_URL, default http://localhost:8080)
                                 # and the admin service (E2E_ADMIN_URL, default http://localhost:3101)

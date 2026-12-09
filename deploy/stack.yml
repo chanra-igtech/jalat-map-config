@@ -240,7 +240,10 @@ services:
       <<: *api-env
       PORT: "3001"
       ADMIN_TOKEN_FILE: /run/secrets/admin_token
-    secrets: [app_db_password, api_key_pepper, swagger_password, admin_token]
+      # Common places: read-only URL of the User Service DB ("none" turns the sync off)
+      USER_DB_URL_FILE: /run/secrets/user_db_url
+      COMMON_PLACES_SYNC_INTERVAL_S: ${COMMON_PLACES_SYNC_INTERVAL_S:-300}
+    secrets: [app_db_password, api_key_pepper, swagger_password, admin_token, user_db_url]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health/live >/dev/null || exit 1"]
       interval: 15s
@@ -496,4 +499,5 @@ secrets:
   admin_token:            { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/admin_token", name: "jalat-map_admin_token_v${SECRETS_VERSION:-1}" }
   swagger_password:       { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/swagger_password", name: "jalat-map_swagger_password_v${SECRETS_VERSION:-1}" }
   grafana_admin_password: { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/grafana_admin_password", name: "jalat-map_grafana_admin_password_v${SECRETS_VERSION:-1}" }
+  user_db_url:            { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/user_db_url", name: "jalat-map_user_db_url_v${SECRETS_VERSION:-1}" }
   alert_telegram_bot_token: { file: "${SECRETS_DIR:-/etc/jalat-map/secrets}/alert_telegram_bot_token", name: "jalat-map_alert_telegram_bot_token_v${SECRETS_VERSION:-1}" }
