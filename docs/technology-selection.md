@@ -78,7 +78,7 @@ Motorcycles are the dominant last-mile vehicle in Cambodia, and Valhalla's costi
 
 ## Frontend: MapLibre GL JS
 
-- Vite, TypeScript and MapLibre GL JS, no framework; it is a demonstration client.
+- Vite, TypeScript and MapLibre GL JS, no framework; it is a demonstration client, kept in the jalat-map-web repository.
 - **Known risk:** MapLibre GL JS doesn't shape complex scripts, and Khmer needs reordering and stacked subscript consonants. Phase 2 tests real Khmer labels first. If they render badly, map labels fall back to Latin, and Khmer is shown in HTML panels and search results, where the browser shapes it correctly.
 
 ## Deployment

@@ -15,7 +15,8 @@ flowchart TB
 
     subgraph internal [internal overlay network]
       martin[Martin<br/>vector-tile-server]
-      gw[map-api-gateway<br/>NestJS ×2 in production]
+      web[web app<br/>map-web · jalat-map-web]
+      gw[map-api-gateway<br/>NestJS ×2 in production · jalat-map-api]
       admin[map-admin-service<br/>NestJS · internal only]
       nominatim[Nominatim<br/>geocoding-service<br/>own PostgreSQL/PostGIS]
       valhalla[Valhalla<br/>routing-service]
@@ -25,7 +26,8 @@ flowchart TB
     end
 
     nginx -->|/tiles/: tiles, glyphs, sprites| martin
-    nginx -->|/styles, /fonts, demo app| static[(static files)]
+    nginx -->|/styles, /fonts, /config.json| static[(static files)]
+    nginx -->|/| web
     nginx -->|/api| gw
     gw --> nominatim & valhalla & vroom & redis & appdb
     admin --> appdb & redis
@@ -52,6 +54,7 @@ flowchart TB
 | routing-service | Valhalla 3.9.3 (`services/routing`), plus VROOM 1.15.0 behind a small wrapper (`services/optimization`) | Long-running | `active/valhalla/` (ro); VROOM has no data | none |
 | map-api-gateway | NestJS (jalat-map-api repository, `dist/gateway/main.js`) | Long-running, 2 replicas in production | all engines, Valkey, app DB, active manifest | Valkey cache |
 | map-admin-service | NestJS (same image, `dist/admin/main.js`) | Long-running, internal only | app DB, Valkey, dataset manifests, history.log | API keys |
+| web app (not in the spec) | `map-web` image from the jalat-map-web repository: nginx serving the built MapLibre app | Long-running, 2 replicas in production; nginx proxies `/` to it | `/config.json`, styles, tiles and API through the edge | none |
 
 **Why import and generator share an image.** They run in sequence on the same files, need the same tools (osmium, Java), and are never deployed separately. Each step is still its own command, so either can be run alone.
 
@@ -84,7 +87,7 @@ See [operations/dataset-versioning.md](operations/dataset-versioning.md) for the
 | `/styles/{base}-{km,en,bilingual}.json`, `/styles/index.json` | nginx static, with `{PUBLIC_URL}` set to the request host | 5 minutes |
 | `/fonts/NotoSansKhmer-*.ttf` | nginx static, for MapLibre `font-faces` (see [khmer-labels.md](khmer-labels.md)) | 30 days |
 | `/`, `/khmer-labels.html` | proxied to the `web` service (map-web image, its own repository) | HTML `no-cache`; hashed assets immutable |
-| `/healthz`, `/healthz/tiles` | nginx; `/healthz/tiles` bypasses the cache; private addresses only | none |
+| `/healthz`, `/healthz/tiles`, `/healthz/web` | nginx; `/healthz/tiles` bypasses the cache, `/healthz/web` checks the web service; private addresses only | none |
 
 Martin's own `/catalog`, `/health` and metrics endpoints are not public.
 

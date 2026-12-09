@@ -58,12 +58,10 @@ services/
   app-db/        PostgreSQL 18 + PostGIS image (multi-arch)
   tiles/         Martin image: config, Noto fonts, OpenMapTiles sprites
   styles/        OSM Bright, Positron and Jalat Light (draft), built into km / en / bilingual variants
-  nginx/         edge image: tile cache, styles, fonts, demo app, /api proxy
+  nginx/         edge image: tile cache, styles, fonts, /config.json; proxies / to web and /api to the gateway
   routing/       Valhalla image: config generated from the active dataset at start
   optimization/  VROOM (built from source) behind a small HTTP wrapper
   fonts/         pinned font list (fonts.lock) and fetch script
-api/             NestJS gateway (public API) and admin service (API keys, datasets): one image, two entry points
-frontend/        MapLibre demo app (Vite + TypeScript)
 deploy/          docker-compose.yml (local), stack.yml + stack.env.example (Swarm)
   scripts/       deploy.sh, init-secrets.sh, admin.sh
   monitoring/    Prometheus (alerts + unit tests), Alertmanager (Telegram), Grafana dashboards, blackbox
@@ -95,7 +93,7 @@ docker compose -f deploy/docker-compose.yml up -d --build martin nginx
 
 | URL | What |
 |---|---|
-| http://localhost:8080/ | Demo app: search, pickup and drop-offs, distance and ETA |
+| http://localhost:8080/ | Demo app (jalat-map-web): search, pickup and drop-offs, distance and ETA |
 | http://localhost:8080/khmer-labels.html | Khmer label check (`?faces=off` shows the glyph-only fallback) |
 | http://localhost:8080/styles/index.json | Style list (`osm-bright`, `positron` and the `jalat-light` draft, each in `km`, `en` and `bilingual`) |
 | http://localhost:8080/tiles/cambodia | TileJSON; tiles at `/tiles/cambodia/{z}/{x}/{y}` (the `X-Cache-Status` header shows cache HIT or MISS) |

@@ -11,8 +11,8 @@ The platform runs as one Docker Swarm stack (`deploy/stack.yml`) on one dedicate
 
 | Network | Services |
 |---|---|
-| host ports 80/443 (host mode, so nginx sees real client IPs) | `nginx` (TLS, tile cache, demo app, `/api` proxy, `/grafana/`) |
-| `internal` overlay | nginx, certbot, martin, valhalla, vroom, nominatim, gateway (×2), admin, redis, app-db |
+| host ports 80/443 (host mode, so nginx sees real client IPs) | `nginx` (TLS, tile cache, styles, `/` proxy to web, `/api` proxy, `/grafana/`) |
+| `internal` overlay | nginx, certbot, web (×2), martin, valhalla, vroom, nominatim, gateway (×2), admin, redis, app-db |
 | `monitoring` overlay | prometheus, alertmanager, grafana, node-exporter, cadvisor, blackbox, exporters for nginx, the two Postgres databases and Valkey |
 
 Nothing else is published: the admin service, the databases, Prometheus and Alertmanager are reachable only from the stack's networks. `deploy/scripts/admin.sh` runs curl in a throwaway container on `internal`.
