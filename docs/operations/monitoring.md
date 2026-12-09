@@ -20,7 +20,7 @@ Each service is discovered through Swarm DNS (`tasks.<service>`), so both gatewa
 
 ## Alerts
 
-`deploy/monitoring/prometheus/alerts.yml` has 17 rules, unit-tested in `alerts.test.yml`. **critical** means users are affected now or soon. **warning** means it needs attention within a working day.
+`deploy/monitoring/prometheus/alerts.yml` has 18 rules, unit-tested in `alerts.test.yml`. **critical** means users are affected now or soon. **warning** means it needs attention within a working day.
 
 | Alert | Fires when | Severity |
 |---|---|---|
@@ -30,6 +30,7 @@ Each service is discovered through Swarm DNS (`tasks.<service>`), so both gatewa
 | MapDatasetTooOld | the active dataset's OSM data is older than 14 days | warning |
 | MapDatasetMissing | the gateway reports no active dataset for 10 min | critical |
 | GeocoderReplicationLag | Nominatim's data is older than 48 h | warning |
+| CommonPlacesSyncStale | the common places sync is on but hasn't succeeded for over 1 h (see [api.md](api.md), "Common places") | warning |
 | ScheduledJobFailed | the last run of a cron job failed (dataset update, geocoding update, backups) | critical |
 | ScheduledJobOverdue | a cron job hasn't succeeded within its expected interval, or never has | warning |
 | GatewayHighErrorRate | over 1% of API requests return 5xx for 5 min (above 0.05 req/s) | critical |
